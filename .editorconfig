@@ -1,0 +1,5 @@
+root = true
+
+[*.cs]
+# Match the C# line endings already required by .gitattributes.
+end_of_line = lf

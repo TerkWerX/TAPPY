@@ -1710,6 +1710,12 @@ Declare and lock their win-x64 publishing properties in the tool projects rather
 than relaxing locked restore. No diagnostic capture logic or application behavior
 changes. The successful replacement checkpoint is recorded with the local audit.
 
+Fresh-checkout formatting also exposed a line-ending policy mismatch: Git already
+requires LF for C#, while the formatter default requested CRLF around certain
+comments. Set the C# formatter's `end_of_line` to LF in `.editorconfig`, matching
+the existing Git policy. This is a reproducibility correction, not an application
+logic change; the final candidate must pass formatting from its clean checkout.
+
 No TESTBED access, SSH transfer, hardware capture, input injection, driver action,
 GitHub push, website deployment or Tippy change is authorized by this local work.
 Actual physical results remain pending. See `HARDWARE_EVIDENCE_INDEX.md` and
