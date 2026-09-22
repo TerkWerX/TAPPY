@@ -1,5 +1,10 @@
 # Controller Passport and HIL test station
 
+See the [hardware evidence index](HARDWARE_EVIDENCE_INDEX.md) before scheduling a
+physical run. It credits the existing G13 unplug/reconnect passes and distinguishes
+the remaining representative keyboard/numpad path. Do not repeat completed checks
+solely because an old summary or blank template still says pending.
+
 No first-milestone automated test creates a hardware certification. A report may be
 marked physical only when the operator explicitly starts a session and events arrive
 from a real selected Raw Input handle. Descriptor enumeration and deterministic

@@ -5,10 +5,11 @@
 Tappy targets Windows 11 x64 and .NET 8. The implemented inputs are Windows Raw Input
 keyboard-class top-level collections, a dedicated provider for the physical
 Logitech G13 `046D:C21C`, `FF00:0000` vendor-HID collection, and selected WinMM MIDI
-input ports. Generic learned raw HID, encoder, and joystick providers are not
-implemented. The G13 stick exposes four
-fixed-threshold directional controls; arbitrary analog profile values, deadzones,
-velocity rules, MIDI SysEx/clock, and user-configurable thresholds remain future work.
+input ports, including model-specific MIDI encoder input. Generic learned raw HID,
+generic HID encoders, and joystick providers are not implemented. The G13 stick
+exposes four fixed-threshold directions. Absolute analog output mappings, velocity
+rules and MIDI SysEx input/clock remain future work; visual fader/knob calibration
+and model-specific SysEx lighting/OLED output already exist.
 
 ## Source behavior
 
@@ -17,8 +18,9 @@ velocity rules, MIDI SysEx/clock, and user-configurable thresholds remain future
 Exact Raw Input model `1532:0201` now has a factory-ordered 21-report layout,
 owner-photo locator, and eight Tappy assignment banks with a labeled indicator
 preview and opt-in physical bank-LED synchronization. Exact-container HID commands
-and readback were exercised on TESTBED; the updated app's attended LED workflow
-and complete instrumented physical key verification are still pending.
+and readback were exercised on TESTBED. The owner subsequently confirmed the
+corrected yellow/green/blue channel mapping and Follow bank changes workflow;
+complete instrumented physical key verification is still pending.
 This supersedes the historical generic-layout-only Tartarus
 entry below; it does not change pass-through behavior or driver certification.
 See [original Tartarus](RAZER_TARTARUS.md).
@@ -33,8 +35,8 @@ F13–F24. A second full keyboard is not yet completely or exclusively remapped.
 An optional signed-filter architecture is under development. Its deterministic gate
 already requires a distinct stable protected primary keyboard, exact secondary
 identity, signed/HVCI-valid backend, authenticated broker, role acknowledgements,
-working recovery paths, and a current kernel fail-open heartbeat. No driver or broker
-is currently built, installed, or enabled, so the effective behavior remains
+working recovery paths, and a current kernel fail-open heartbeat. Unsigned driver
+and status-only broker scaffolds build, but are not installed or enabled, so effective behavior remains
 pass-through. See [exclusive keyboard input](EXCLUSIVE_KEYBOARD_INPUT.md).
 
 ## Evidence-based tiers
@@ -43,12 +45,12 @@ pass-through. See [exclusive keyboard input](EXCLUSIVE_KEYBOARD_INPUT.md).
 |---|---|---|
 | Architecture-ready | Provider/layout boundary exists, without device proof | Raw keyboard-class controls and generic future provider seams |
 | Enumerated | Windows listed a sanitized logical device; no controls were captured | Freewolf K15 candidate: one authoritative ContainerId group, `1A2C:2D43`, four Raw Input keyboard interfaces, reported totals 56/264. User-identified Targus numberpad candidate: `05A4:9862`, one keyboard interface, reported total 264. Windows-identified Razer Tartarus: `1532:0201`, two grouped keyboard interfaces, reported total 264. Logitech G13: one ContainerId group, exact `046D:C21C`, `FF00:0000`, one vendor-HID interface. APC MINI: one WinMM MIDI input port that Tappy enumerated and opened; WinMM exposes no serial/port identity, so confidence remains Ambiguous. |
-| Code-supported | Provider/layout behavior passes deterministic tests, without complete physical control proof | Logitech G13: dedicated eight-byte report decoder/provider, 39-control tile grid, owner-photo visual locator with one exact hotspot per control, and exact-device global RGB backlight synchronization. Original APC MINI: generic WinMM note, CC-direction, and program-change provider; exact-name fixed 99-direction grid; photo locator; complete Tappy assignment pipeline; attended physical note-input spot check. K15, Targus numberpad, and Tartarus keyboard collections: generic grouped-keyboard path only. Akai Fire: generic WinMM note/relative-CC provider; fixed 99-control button/pad/encoder grid published on the confirmed exact WinMM name `FL STUDIO FIRE` (USB `09E8:0043`, confirmed by direct enumeration on TESTBED), with the 5 encoders isolated on their own row above the button/pad rows and a gap column separating Mute/Solo from the pad grid so neither is visually confused with the pads; processed photo locator now covering all 99 controls — the 20 buttons, 64 pads, and (since 2026-09-20) all 15 encoder controls across the 5 knobs — with measured but not physically verified hotspots; the owner physically confirmed every button/pad/encoder note and CC number, and the encoders' relative-rotation magnitude/direction, via Tappy's generic learn path. A new SysEx output transport with correct native buffer-lifetime handling now exists, and Fire pad RGB lighting (curated starter palette plus a full arbitrary-RGB picker, both over the same SysEx encoder) is implemented over it and physically confirmed working, including several custom colors across more than one pad — a larger batch and connection-stability checks are still pending. A second, simultaneously-connected Fire is also recognized now (its WinMM name carries a leading-number prefix, confirmed against two real units), and a longer-lived bug where a Fire confirmed before the encoder/pad-grid separation kept a stale, scrambled layout forever has been fixed. The Fire's Modes/Bank indicator LED now follows Tappy's active bank (4 banks by default), and its OLED shows a live device/layer status, a Tappy logo, or a scrolling wordmark, including a one-time welcome sequence — both physically confirmed; no other button/rectangle LEDs are driven yet. LED animations (procedural effects, saved in a named library, adjustable speed, and any number of confirmed grid controllers sharing one animation as a single continuous canvas) are implemented for both the Fire and APC MINI and physically confirmed, including two real Fires and a real APC MINI animating together as one shared canvas — see [`LED_ANIMATIONS.md`](LED_ANIMATIONS.md). See [`AKAI_FIRE.md`](AKAI_FIRE.md). |
+| Code-supported | Provider/layout behavior passes deterministic tests, without a complete per-device Passport | G13: exact vendor-HID controls, photo and whole-device RGB. APC MINI v1: 99-direction surface, calibrated faders, limited palette and animations. Fire: 99-control surface, relative/touch encoders, full RGB pads, Modes/Bank indicator, OLED modes and shared-canvas animations. Targus PAUK10U and Microsoft X821504-001: physical-order layouts/photos with model-specific keypad handling. Original Tartarus: factory-key layout/photo, eight banks and readback-checked indicator sync. K15: grouped keyboard path. Attended checks and remaining limits are recorded in each model's document and `TESTING.md`; none of these claims a complete Passport or driver certification. |
 | Functional | Make/break/repeat/state/mapping checks passed on hardware | None |
 | Verified | Controller Passport and HIL evidence passed review | None |
 
-The latest descriptor-only schema-3 probe reports eight logical controllers in the
-current session: seven grouped keyboard controllers (including the K15, Targus
+The historical September 2 descriptor-only schema-3 probe reported eight logical
+controllers: seven grouped keyboard controllers (including the K15, Targus
 candidate, and Tartarus) and one G13. It
 excludes the `046D:C232` G HUB virtual keyboard from both keyboard and G13 identity.
 No K15, Targus, or Tartarus key events or G13 button/stick events were captured by
@@ -56,9 +58,10 @@ that descriptor-only probe. Separately, the operator reported visual response fr
 every G13 control during an attended Rehearsal preflight and then completed the
 finite armed G13 input verifier with every aggregate assertion passing. That narrow
 input-functional record is supplemented by a passing attended G1-to-F24
-hold-until-release witness through the real application. The two narrow records
-still do not include pass-through, repeat, reconnect, unplug-while-held, or the full
-Controller Passport, so they do not yet promote the device to Functional. Windows also
+hold-until-release witness through the real application. Later September 16
+output-only records also include a passing held-unplug scenario; see `TESTING.md`.
+These records do not supply the complete pass-through, repeat, reconnect and
+Controller Passport matrix, so they do not promote the device to Functional. Windows also
 exposes non-keyboard Tartarus collections; the current
 generic provider does not claim their mouse, consumer-control, system-control, or
 vendor-HID behavior.
@@ -72,9 +75,10 @@ boundary and remaining finite test are documented in
 Images do not move any product into a support tier. Shared VID/PID, shells, labels,
 or marketing names are not protocol evidence. The owner's approved G13 photo is a
 visual locator only and exact identity still comes from the implemented provider.
-Other `PAD IMAGES` derivatives remain excluded from source and packages until
-provenance, usage rights, exact-model and protocol evidence, processing history, and
-explicit approval are recorded.
+The raw `PAD IMAGES` collection remains excluded. Selected Targus, Microsoft,
+Tartarus and Fire application derivatives now have explicit September 21 public
+repository/website approval; see `ASSET_INVENTORY.md`. That approval is not a
+hardware tier or permission to publish all reference photographs.
 
 ## Semantics covered by design and deterministic tests
 
@@ -103,12 +107,12 @@ consumer-control collections, identical serial-less devices, reconnect stability
 sleeping wireless receivers, Windows lock/suspend, and latency targets require real
 hardware evidence before support claims.
 
-The current automated suites pass with a zero-warning Release build: Core 146,
-Windows 279, App 369, Input Broker 16, G13 HIL tool 25, and Output Witness 62
-(897 total).
+The September 21 automated suites pass with a zero-warning Release build: Core 151,
+Windows 279, App 392, Input Broker 16, G13 HIL tool 25, and Output Witness 62
+(925 total).
 Packaged-artifact checkpoint status is in [`TESTING.md`](TESTING.md). Every physical
 or manual check remains a separate gate.
-The current twelve-project NuGet advisory query reports no known vulnerable packages;
+The September 20 fifteen-project NuGet advisory query reported no known vulnerable packages;
 that point-in-time result is not a complete security audit.
 
 ## Known Windows limits

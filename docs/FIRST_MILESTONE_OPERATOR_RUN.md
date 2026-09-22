@@ -21,7 +21,19 @@ lifecycle, latency, and multi-controller matrix remains governed by
 [`HARDWARE_TEST_STATION.md`](HARDWARE_TEST_STATION.md). A G13 verifier pass is only
 input-functional evidence and claims no compatibility tier.
 
-## Known attached identities
+## Existing results and the prepared keypad bundle
+
+Review [completed hardware evidence](HARDWARE_EVIDENCE_INDEX.md) first. The G13
+parts below are reusable reference procedures, not a demand to repeat its passing
+held-unplug/reconnect checks. The next attended run uses one Targus for the separate
+Raw Input keyboard path. A full Controller Passport is not required here.
+
+The [keypad quick start](KEYPAD_VERIFICATION_QUICK_START.md) describes the local,
+self-contained verification bundle, integrity-only preflight, saved exit codes and
+finite witness launchers. It needs no source checkout or SDK on TESTBED. Preparing
+or checking that bundle does not arm capture or change any profile.
+
+## Previously observed identities (verify attachment again)
 
 Re-run `Tappy.DeviceProbe` at the start of the attended session. The expected
 descriptor associations are:
@@ -132,8 +144,9 @@ dotnet run --project tools/Tappy.OutputWitness/Tappy.OutputWitness.csproj -c Rel
 dotnet run --project tools/Tappy.G13Hil/Tappy.G13Hil.csproj -c Release --no-build -- --help
 ```
 
-5. Confirm that the descriptor inventory contains the four expected entries above.
-   The probe never registers input or captures controls.
+5. Confirm that the selected numpad is present and distinguish it from the primary
+   keyboard. The other three historical controllers are not required for this
+   one-pad run. The probe never registers input or captures controls.
 6. Open a new blank Notepad document for explicit text pass-through checks. Do not
    save its contents. Keep the Output Witness terminal separate.
 
@@ -148,12 +161,16 @@ contract; restore the operator's original lock state at closeout.
 ### T01 — safe startup and deliberate selection
 
 1. Launch the freshly extracted `Tappy.exe`.
-2. Dismiss the splash with the mouse. Confirm that Rehearsal Mode is checked, no
-   controller is confirmed, and the device list says none was selected
-   automatically.
+2. Dismiss the splash with the mouse. Confirm Rehearsal Mode is checked. T01 tests
+   **first identification**, not remembered reconnect: use a fresh device slot, or
+   invoke Emergency stop on a restored slot before starting the identification
+   sequence. Record any eligible previously confirmed device that restored at
+   startup; that owner-requested behavior is checked separately in T08/T11. Never
+   erase the user's saved profiles to make this test look like first launch.
 3. Record the unavoidable **PASS-THROUGH** notice and
    `Effective: Pass-through` label.
-4. In the picker select `Keyboard VID 05A4 PID 9862`.
+4. In the picker select the Targus PAUK10U entry with hardware ID `05A4:9862`;
+   record its short device tag to distinguish identical units.
 5. With every controller neutral, click **Identify this device** using the mouse.
 6. Press/release one harmless key on another attached controller. The Targus
    identification status must not advance.
@@ -181,9 +198,11 @@ addressable control; record its actual behavior and do not claim it as an indepe
 Tappy control unless the emitted identity proves that.
 
 Acceptance: every claimed control has balanced physical make/break evidence; quick
-taps remain visibly illuminated long enough to see; Numpad Enter is distinct from
-ordinary Enter; missing, duplicate, or device-local-only shell controls are listed
-as limitations rather than inferred.
+taps remain visible; Enter highlights the one shared Targus Enter tile in both
+Num Lock states. Record the physical Enter report actually emitted; do not invent
+an E0 distinction if the unit sends ordinary Enter. Normalizer tests separately
+prove extended versus nonextended Enter handling. Missing, repeated, or
+device-local-only shell controls are limitations, not inferred independent keys.
 
 ### T03 — repeat, simultaneous state, rapid alternation, and Num Lock
 
@@ -199,20 +218,24 @@ as limitations rather than inferred.
    balanced end state and the aggregate-count delta.
 5. With Num Lock on, press `1 / End` once in blank Notepad and record the harmless
    original `1`. Turn Num Lock off, establish a harmless caret position, press the
-   same physical key once, and record navigation behavior. Tappy must illuminate the
-   same physical-control tile in both lock states. Restore the operator's original
-   Num Lock state afterward.
+   same physical key once, and record navigation behavior. At the owner's request,
+   the Targus numeric and navigation assignments are both visible in separate
+   side-by-side groups. Verify the appropriate variant tile and the same physical
+   photo key respond; Enter remains one shared tile. Num Lock off may not emit 5
+   or 000; record that limitation, not a fabricated report. Restore the operator's
+   original Num Lock state afterward.
 
 Acceptance: repeat is classified without inventing taps, simultaneous state is
-truthful, rapid alternation ends balanced, and lock state changes original Windows
-meaning without changing Tappy's scan-based physical identity.
+truthful, rapid alternation ends balanced, and lock-state variants follow actual
+scan/extended/reported-key metadata without guessing a separate 000 control.
 
 ### T04 — assign and save the harmless mapping
 
 1. Press/release `1 / End` once so its tile is selected.
-2. Click **Choose keyboard assignment…**, search for `F24`, select the direct
-   **F24 key** entry, choose **Hold until controller key is released**, and click
-   **Use selected assignment**.
+2. Click **Build an assignment…** (or reopen the existing assignment), search for
+   `F24`, select the direct **F24 key** entry, add the keyboard step, choose the
+   hold-until-release behavior, and click **Use this assignment**. Preserve any
+   existing user mapping separately before changing the test key.
 3. Confirm the tile says `Hold F24 until release` and Rehearsal Mode still says it
    suppresses output.
 4. Click **Save profile** with all controls released. Record the symbolic path and
@@ -261,16 +284,17 @@ the source and dispatches the mapping. F24 is intentionally harmless and normall
 has no visible Notepad action. Do not claim suppression: the banner must still say
 pass-through.
 
-### T08 — profile reload without auto-arming
+### T08 — profile reload and remembered confirmation without automatic output
 
 1. With everything released, save again and record the profile hash.
 2. Exit through the tray **Exit Tappy** command; the window close button is not an
    exit command.
 3. Restart the same extracted `Tappy.exe`.
-4. Record that the saved profile loaded but no controller was automatically armed,
-   and Rehearsal Mode is restored.
-5. Select the same Targus picker entry and repeat the mouse-driven identify,
-   press/release, and confirm sequence.
+4. Record that the profile loads and Rehearsal Mode is restored. The owner-requested
+   remembered path may restore confirmation for the same non-ambiguous identity
+   after neutral-state checks. It must not enable normal macro output at startup.
+5. If the identity cannot be matched safely, record that it stays unconfirmed and
+   requires identification rather than silently binding another identical pad.
 6. Confirm that the restored tile retains `Hold F24 until release`, active layer is
    `Layer 1`, and source mode is still effective pass-through.
 7. Inspect the saved JSON locally. Record the same persistent controller identity,
@@ -326,11 +350,16 @@ second F24 transition invalidates this run.
 
 1. Reconnect the Targus and wait for the picker to refresh; click **Refresh** if the
    arrival was missed.
-2. Record that nothing arms automatically. Re-identify and confirm it.
-3. Confirm the saved F24 mapping returns for the same persistent identity and run one
-   Rehearsal cycle.
+2. For the same eligible saved identity, record that the tab, grid and photo return
+   without a new identification gesture after neutral input. Rehearsal must remain
+   checked and no normal macro output may resume. If identity changed or is
+   ambiguous, automatic restoration must be refused; re-identify explicitly.
+3. Confirm the saved F24 mapping returns and run one Rehearsal cycle. Separately
+   invoke Emergency stop and verify unplug/replug does **not** undo that stop;
+   deliberate identification/confirmation must then be required.
 4. Record Tappy's aggregate event count. Press/release one reviewed harmless control
-   on the K15, Tartarus, and primary keyboard. The Targus-selected aggregate count,
+   on an attached unselected keyboard/controller. K15 and Tartarus need not both be
+   attached. The Targus-selected aggregate count,
    layout, pressed summary, and output count must not change.
 5. Press/release Targus Numpad 1 and record that only it advances the selected-device
    state.
@@ -489,10 +518,11 @@ operator record must state that G1 remained physically held until after the resu
 because the focused output-only stream cannot distinguish an ordinary G1 release
 from unplug cleanup by itself.
 
-After the result, verify Tappy shows no confirmed controller and safe/Rehearsal
-state. Reconnect the G13 and confirm it does not silently re-arm: deliberate
-identify/confirm must be required, and the saved G1-to-F24 assignment must return
-only after that process.
+After the result, verify Tappy shows no connected controller tab, grid, or photo
+and safe/Rehearsal state. Reconnect the same G13: eligible remembered identity may
+restore the tab and saved G1-to-F24 assignment after a neutral frame, without an
+identification gesture. Macro output must stay in Rehearsal. Emergency stop, faults,
+or changed/ambiguous identity must prevent this automatic recovery.
 
 ## Current observability limits
 
@@ -511,11 +541,10 @@ The following cannot be promoted from the present UI or narrow verifiers alone:
 - There is no generic `.tappy-passport.json` or keyboard `.tappy-hil.json` producer,
   no routing-latency p50/p99 recorder, and no external mechanical loopback. The
   documented latency target cannot be claimed from this run.
-- Only one controller can be confirmed in the current app session. Connected-device
-  isolation can be checked, but two simultaneously armed controllers and
-  identical-device rebinding cannot be proven here.
-- The current UI has no layer switch/profile replacement command, so physical
-  layer/profile replacement during a hold cannot be exercised through it.
+- The app now supports multiple simultaneously confirmed tabs and bank controls.
+  Keep this narrow run on one selected numpad; additional multi-device, cross-bank,
+  and identical-unit rebind evidence needs its own recorded scenarios. Existing
+  automated workspace/bank tests are not a physical pass.
 - The focused-console witness loses visibility when a mouse action moves foreground
   focus. It cannot by itself prove output-up timing for a window/tray click; use it
   for the global chord and use the separate mouse/tray availability checks described

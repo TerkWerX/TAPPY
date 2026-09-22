@@ -24,6 +24,32 @@ After this test-only correction, the Release solution also built with zero
 warnings/errors and all 925 tests passed. The affected UI test passed 10 additional
 consecutive Release runs, and the formatting check remained clean.
 
+### First-milestone audit follow-up (local only)
+
+The clean `47c3e925f739afeb434bfd3b2b8478186f8a764e` source checkpoint also passed
+[Windows CI run 35658363668](https://github.com/TerkWerX/TAPPY/actions/runs/35658363668),
+including restore/build/tests, publish and fresh-extraction readiness, and the
+tracked-source cleanliness check. Its local package is retained under
+`artifacts/site-sync-20260921/package-audit/` with `source.dirty: false`.
+
+Audit found that the package manifest's recursive lock-file scan included an
+ignored `tmp/TartarusIndicatorCheck` experiment. This was metadata contamination,
+not an extra shipped executable: the payload allowlist still contained only
+Tappy.exe and its two declared runtime JSON files. `PortableBuildInputs.ps1` now
+limits lock provenance to the 15 projects declared in `Tappy.slnx`, rejects missing
+projects/locks and out-of-repository paths, deduplicates and sorts the result, and
+records the solution and packaging scripts as build inputs. Seven isolated
+PowerShell regression checks pass; these are separate from the 925 .NET tests.
+
+The corrected local packaging run again built with zero warnings/errors, passed
+all 925 tests, and passed all four readiness checks in both the published directory
+and fresh ZIP extraction with zero injected input. Its manifest is at
+`artifacts/milestone-audit-20260921/package/`; it correctly says `source.dirty: true`
+because this follow-up is not committed or pushed. All three payload hashes are
+identical to the clean checkpoint above. No app behavior, hardware configuration,
+hosted website, or Tippy file changed in this follow-up. Exact hashes and remaining
+gates are summarized in [the milestone audit](FIRST_MILESTONE_AUDIT.md).
+
 ## 2026-09-20 source-tree verification (historical checkpoint)
 
 Environment: Windows NT `10.0.26200.0`, x64, .NET SDK `10.0.401`; product projects
@@ -110,7 +136,7 @@ authorized for the public repository. Clean-checkout CI and every local package 
 must generate their own revision/payload manifest; tracked docs intentionally do not
 duplicate a commit ID that would become stale when the record itself is committed.
 
-## Local portable artifact checkpoint
+## September 20 local portable checkpoint (historical)
 
 The 2026-09-20 checkpoint (`artifacts/packages-20260920-doc-sync/`) was built from
 the current dirty local worktree (commit `c0cf135`, the tip at the time; `source.dirty:
@@ -137,6 +163,12 @@ not this later doc-sync rebuild.
 
 ## Physical and manual evidence
 
+Completed G13 held-unplug, reconnect, Emergency-stop recovery and sleep-presentation
+observations are reconciled in the [hardware evidence index](HARDWARE_EVIDENCE_INDEX.md).
+The associated attended TESTBED record supplies the physical source attribution
+that its output-only JSON intentionally cannot provide. Those successful tests
+are retained; they are not scheduled again merely because a summary was stale.
+
 The finite attended procedure is recorded in
 [`FIRST_MILESTONE_OPERATOR_RUN.md`](FIRST_MILESTONE_OPERATOR_RUN.md). It separates
 the binding one-Targus milestone witness from broader K15/Tartarus/G13 Passport and
@@ -145,11 +177,22 @@ HIL promotion. Copy the
 run directory; the procedure and blank template are not evidence that any step
 passed.
 
-No complete Controller Passport or Targus T01–T12 run has been completed. The exact
-G13 has a passing finite 39-control input-functional record and a separate passing
-G1-to-F24 mapped-output record through the real application. Those records do not
-promote recovery, pass-through, or a whole-device compatibility tier. In particular,
-the following remain unverified on hardware:
+No complete Controller Passport or Targus T01–T12 record was found in the reviewed
+evidence. There are genuine attended device checks in the model-specific notes and
+owner feedback; they must not be described as if no physical testing has happened.
+The exact G13 has finite input and mapped-output records. Later September 16
+`controller-basic` and `controller-held-unplug` JSON records both report Passed:
+every assertion true, exactly one F24 down/up, zero guard-key events and final
+output released. Their SHA-256 values are recorded in the milestone audit. They
+explicitly claim **no device-source attribution**, so physical ordering/device
+attribution still comes from attended observations, not the JSON alone.
+
+These records do not promote an entire model or replace an attributable Raw Input
+numpad run. The milestone still needs scoped keyboard-slice evidence for any
+unrecorded make/break, simultaneous input, mapping, pass-through, profile reload,
+emergency recovery and held-unplug requirements. The wider list below is the
+eventual compatibility/release matrix, **not** an instruction to repeat completed
+G13 work or make every release check a prerequisite for the first milestone:
 
 - make/break illumination, OS repeat, rollover/ghosting, simultaneous-state truth,
   Num Lock variants, reconnect identity, and identical-device selection;
@@ -160,7 +203,7 @@ the following remain unverified on hardware:
 - Windows lock/unlock, suspend/resume, orderly shutdown, multi-monitor/DPI behavior,
   theme/high-contrast accessibility, and input-to-output latency targets.
 
-The latest schema-3 descriptor-only `Tappy.DeviceProbe` completed with exit code 0.
+The historical September 2 schema-3 descriptor-only `Tappy.DeviceProbe` completed with exit code 0.
 It reported eight logical controllers: seven keyboard groups and one
 supported-controller group. The attached, user-identified Freewolf K15 candidate is one authoritative
 ContainerId group at VID `1A2C`/PID `2D43`, with four Raw Input keyboard interfaces
@@ -223,11 +266,12 @@ The same audit found no telemetry or upload implementation. Normal diagnostics a
 aggregate-only; raw device paths are converted to sanitized fingerprints at the
 Windows boundary and are covered by redaction tests.
 
-Repository visibility and the supplied Tappy in-app brand set are authorized, but no
-public software license has been selected or granted. The configured `/tappy/`
-website URL is an identity reservation, not a live-site claim; the endpoint returned
-404 in the 2026-09-02 audit. Packaged release, signing, website publication, and
-production hosting remain separate owner decisions.
+Repository visibility, approved in-app artwork and the September 21 Tappy website
+deployment are authorized; no public software license has been granted. The old
+September 2 website 404 result is historical: the live `/tappy/` payload was verified
+at the publication checkpoint. Packaged release and signing remain separate owner
+decisions, and that deployment grants no ongoing permission for unrelated hosting
+changes.
 
 An owner-authorized internal donor audit found no reusable G13 or SpacePilot
 implementation. No donor code, repository history, or logs were copied. The Tappy
@@ -260,12 +304,14 @@ pass-through. The complete gates are in
 
 Use the single-interface Targus numberpad as the simplest first Raw Input/manual
 vertical-slice witness, then test the K15 and Tartarus through the same app workflow.
-Run the explicitly armed G13 verifier and retain a passing aggregate HIL record.
+Preserve the existing passing G13 aggregate records; do not repeat a good physical
+result merely to collect another trace.
 Complete Controller Passport/HIL input and pass-through checks before promoting any
 device. Re-run the
-portable audit and clean-checkout CI after the provider additions, and continue to
-repeat the dependency advisory query at release checkpoints. Keep generic layouts
-for other devices: their processed controller images remain excluded pending source
-provenance, usage rights, exact-model/protocol evidence, processing records, and
-explicit human approval. The owner-supplied G13 locator is approved narrowly for
-the exact implemented G13 identity.
+portable audit and clean-checkout CI after substantive runtime changes, and repeat
+dependency advisory checks at release checkpoints. Use only the individually
+approved model-specific assets in `ASSET_INVENTORY.md`; unreviewed references remain
+excluded. The owner deferred physical testing during the September 21 audit, so no
+new input capture or normal-output witness was armed. The next attended session
+should follow the updated T01–T12 runbook, including remembered reconnect and the
+Targus's real Num Lock limitations.

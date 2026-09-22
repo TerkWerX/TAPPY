@@ -1663,3 +1663,48 @@ Pre-sync local and host copies were preserved. Website checks cover its local
 references, PNG dimensions, 36 demo selections, and 12 representative contrast
 pairs (minimum 6.78:1); a narrow-screen hero-background overflow was corrected
 during browser preview. No host-wide settings or sibling websites were changed.
+
+## D-041 — Milestone evidence and package provenance follow-up
+
+**Status:** Local audit, 2026-09-21; no new publication.
+
+**Decision:** Keep the original first-milestone definition intact. Passing CI and
+portable readiness are software/package evidence, not an attended Raw Input
+numpad result. Preserve the real historical G13 input, output and held-unplug
+records without promoting a whole model or silently transplanting them onto a
+new binary. Reconcile old runbook instructions with later owner-approved behavior:
+same-identity remembered recovery, startup/USB reconnect in Rehearsal, revocation
+by Emergency stop/fault, and separate numeric/navigation Targus assignment groups.
+The owner explicitly deferred physical tests while local checks finish.
+
+**Packaging correction:** A recursive scan included an ignored scratch project's
+package lock in a clean-source manifest. Restrict provenance to the solution's
+declared project list and record packaging-script/solution hashes. Seven isolated
+regression checks and the full 925-test portable build pass; the application
+payload is byte-identical to the clean publication checkpoint. The corrected
+manifest truthfully records a dirty local audit worktree. No new app feature,
+driver action, input capture, GitHub push or website deployment is part of this
+follow-up. See `FIRST_MILESTONE_AUDIT.md` for the requirement/evidence matrix.
+
+## D-042 — Carry forward hardware evidence; prepare a local keypad checkpoint
+
+**Status:** Owner approved 2026-09-22; local work only.
+
+**Decision:** Reconcile the G13 output-only reports with their existing attended
+TESTBED notes. Those notes explicitly record successful held-unplug, reconnect
+in Rehearsal and Emergency-stop recovery. Preserve their tested binary and scope;
+do not schedule a repetition merely because the summaries were incomplete.
+
+The remaining first-milestone keyboard-path checks use one representative Targus,
+not every supported controller. Freeze the local documentation/package correction
+in Git, verify it from a fresh checkout, and prepare the same-revision app, witness,
+descriptor probe and instructions. The kit uses the existing witness unchanged;
+the copied solution file is its local evidence-root anchor. The PowerShell launcher
+verifies hashes, stays unarmed by default, requires an attended acknowledgement,
+records interrupted starts and exit codes, and validates the resulting aggregate
+report without inventing device attribution. Original profiles are not overwritten.
+
+No TESTBED access, SSH transfer, hardware capture, input injection, driver action,
+GitHub push, website deployment or Tippy change is authorized by this local work.
+Actual physical results remain pending. See `HARDWARE_EVIDENCE_INDEX.md` and
+`KEYPAD_VERIFICATION_QUICK_START.md`.

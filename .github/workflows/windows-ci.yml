@@ -32,6 +32,14 @@ jobs:
           cache: true
           cache-dependency-path: "**/packages.lock.json"
 
+      - name: Test portable manifest input isolation
+        shell: pwsh
+        run: ./tools/Test-PortableBuildInputs.ps1
+
+      - name: Test unarmed keypad verification bundle safeguards
+        shell: pwsh
+        run: ./tools/Test-KeypadVerificationBundle.ps1
+
       - name: Build, test, publish, and audit portable payload
         shell: pwsh
         run: >-

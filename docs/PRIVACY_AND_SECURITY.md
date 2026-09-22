@@ -7,23 +7,29 @@ telemetry, hidden device inventory, or background upload.
 
 Windows must deliver Raw Input broadly enough to enumerate keyboard-class devices,
 and the model-specific G13 provider must receive its vendor-HID collection, but
-Tappy discards events unless their session handle is the one the user is actively
-identifying or has explicitly confirmed. Unselected input is not converted to text,
+Tappy discards events unless their session belongs to a controller the user is
+actively identifying or has confirmed (including guarded remembered recovery).
+Each confirmed tab has independent routing. Unselected input is not converted to text,
 added to control state, published to WPF, counted per control, or retained.
 
 For a selected controller, the implemented ordinary diagnostics retain only
 aggregate press, release, repeat, current-held, and disconnect counts per sanitized
 persistent controller identifier. Timing percentiles, rollover summaries, and
 synthetic-release totals are future diagnostics, not version 0.1.0 claims. A
-chronological scan-code list can reconstruct typing, so any future capture may exist
-only during a short visibly armed session, kept in memory, bounded, and omitted from
-standard support output. That capture is not part of version 0.1.0. Tappy never uses
+chronological scan-code list can reconstruct typing. The separate keypad-capture
+diagnostic therefore requires an explicit, finite selected-device capture; its
+local diagnostic evidence is not ordinary support output or public release data.
+Tappy never uses
 keyboard-layout APIs to translate observed input into typed characters.
 
 The G13 provider validates each vendor-HID report at the Windows boundary and emits
 only normalized control transitions plus provider-local X/Y state. Ordinary
 diagnostics and profiles do not persist or serialize raw G13 reports, analog samples,
-or a chronological control stream. Tappy sends no G13 output reports.
+or a chronological control stream. Explicit G13 lighting sync sends only the
+implemented whole-device RGB report to the exact confirmed physical interface,
+not a vendor-wide Logitech broadcast. Model-specific lighting/OLED operations
+are separate from macro output: Rehearsal suppresses assignments, not a user's
+explicit lighting or display-preview commands.
 
 ## Identity and reports
 
@@ -47,8 +53,9 @@ opens no reports. The separate G13 input verifier performs no enumeration or cap
 without the exact `--arm` flag, stops after a finite timeout, and writes only an
 aggregate local result under a random run directory. It excludes raw reports,
 device paths, ContainerIds, control chronology, typed text, mappings, and profiles.
-No armed G13 physical run has completed; verifier tests establish the privacy/refusal
-contract, not hardware behavior.
+A finite G13 physical input run has passed; its narrow evidence is recorded in
+`LOGITECH_G13.md`. Verifier tests establish the privacy/refusal contract and cannot
+by themselves establish hardware behavior or attribution for the output witness.
 
 ## Output and recursion safety
 

@@ -74,10 +74,10 @@ Record concise state/count evidence, not the characters produced by general typi
 | T05 | Rehearsal recognizes source make/break while the focused witness observes zero F24 transitions through its quiet window | `Pending` | `<pending>` |
 | T06 | Normal mode produces one balanced F24 cycle, observes source repeat, and does not recurse or flood | `Pending` | `<pending>` |
 | T07 | Original Numpad 1 pass-through reaches blank Notepad and the limitation remains labeled accurately | `Pending` | `<pending>` |
-| T08 | Restart reloads controller identity, layout, layer, and binding but remains in Rehearsal and does not auto-arm | `Pending` | `<pending>` |
+| T08 | Restart reloads identity, layout, layer and binding; eligible remembered confirmation is neutral-gated and macro output remains in Rehearsal | `Pending` | `<pending>` |
 | T09 | Global emergency chord releases output; mouse and tray recovery paths remain independently reachable | `Pending` | `<pending>` |
 | T10 | Unplug while the mapped source remains physically held produces a balanced synthetic F24 release with no observed source break | `Pending` | `<pending>` |
-| T11 | Reconnect requires deliberate re-identification and input from other attached controllers remains isolated | `Pending` | `<pending>` |
+| T11 | Same-identity reconnect restores in Rehearsal; Emergency stop/ambiguous identity prevents automatic recovery; unselected-device input stays isolated | `Pending` | `<pending>` |
 | T12 | Rehearsal restored, `Down: None`, Emergency stop invoked, orderly tray exit, hashes/privacy reviewed, narrow verdict recorded | `Pending` | `<pending>` |
 
 ## Aggregate UI observations
@@ -121,7 +121,7 @@ Never paste a macro body, typed text, user name, or absolute user profile path.
 | Active layer | `<pending>` |
 | Sanitized binding summary | `Numpad 1 / End -> F24` or `<pending discrepancy>` |
 | Reload preserved all required fields | `Pending` |
-| Restart remained Rehearsal and unarmed | `Pending` |
+| Restart remained Rehearsal; any remembered confirmation matched the saved identity and waited for neutral | `Pending` |
 
 ## Recovery and final-state attestation
 

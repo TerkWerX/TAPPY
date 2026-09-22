@@ -27,10 +27,13 @@ website synchronization folder.
 
 The local repository, architecture, decision record, test projects, Raw Input
 keyboard slice, K15 ContainerId grouping, and dedicated G13 provider are established.
-The current Release verification is 393 passing tests (Core 58, Windows 134, App 109,
-Input Broker 16, G13 HIL tool 23, Output Witness 53).
-The schema-3 descriptor probe observes the K15 and physical G13 as separate logical
-controllers without capturing input. Physical control/HIL evidence remains pending;
+The September 21 Release verification is 925 passing tests (Core 151, Windows 279,
+App 392, Input Broker 16, G13 HIL tool 25, Output Witness 62). Multi-device tabs,
+remembered reconnect, model-specific numpad/Tartarus layouts, MIDI/Fire input,
+lighting, OLED modes, bank routing, combinations, and layout tools have since
+extended the first slice. The
+[first-milestone audit](docs/FIRST_MILESTONE_AUDIT.md) separates passing software
+and historical hardware evidence from the incomplete attended Raw Input numpad gate;
 keep `F:\TIPPY` read-only and consult the living docs before changing scope.
 
 The prompt deliberately treats per-device keyboard suppression as a separate,

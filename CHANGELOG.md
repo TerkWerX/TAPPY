@@ -6,6 +6,13 @@ Notable changes to Tappy are documented here.
 
 ### Added
 
+- A local-only, self-contained keypad verification kit with a hash-checking unarmed
+  preflight, explicit attended arming, and automatic exit-code/evidence summaries.
+  Preparing it does not start Tappy input, change profiles, or contact TESTBED.
+- A reconciled hardware-evidence index credits completed G13 held-unplug,
+  reconnect and Emergency-stop observations separately from the remaining
+  representative Raw Input keypad checks.
+
 - Initial local `0.1.0` architecture and first-milestone implementation work.
 - Honest Device-aware pass-through Raw Input design with separate requested and
   effective source modes.

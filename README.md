@@ -14,9 +14,13 @@ keyboard-native architecture rather than pedal concepts renamed.
 Version `0.1.0` is a public-source bootstrap, not a public packaged/binary release.
 The source now implements the safe vertical slice for ContainerId-grouped Raw Input
 keyboards, a dedicated Logitech G13 vendor-HID provider, and a native Windows MIDI
-input provider. All require deliberate
-selection, press/release identification, neutral state, and explicit confirmation
-before input can reach mapping. The UI shows press/release/repeat and simultaneous
+input provider. First use requires deliberate selection, press/release
+identification, neutral state, and explicit confirmation. A previously confirmed
+device with a matching, non-ambiguous saved identity can restore its layout and
+confirmation after reconnect/restart; startup and USB reconnect keep macro output
+in Rehearsal. Emergency stop and faults revoke automatic recovery. Sleep recovery
+can restore the prior mode after identity and neutral-state checks, as requested by
+the owner. The UI shows press/release/repeat and simultaneous
 state. Its searchable keyboard editor offers named Windows actions, direct keys,
 media/browser keys, and more than 1,500 Ctrl/Alt/Shift/Win combinations with tap,
 hold-until-release, or release-trigger behavior. A new bounded sequence editor can
@@ -34,11 +38,12 @@ physical evidence boundaries are in [testing](docs/TESTING.md). The attended
 finite Targus witness; its
 [fillable evidence record](docs/FIRST_MILESTONE_RECORD_TEMPLATE.md) keeps every
 physical check pending until observed. Broader K15, Tartarus, and G13 promotion is
-separate. The exact physical G13 has now passed the finite attended 39-control input
-verifier and a separate one-control G1-to-F24 mapped-output witness; pass-through,
-reconnect/recovery, and full Controller Passport checks remain pending.
+separate. The exact physical G13 has passing finite input and G1-to-F24 output
+records, including a later held-unplug output witness. Those historical records
+are not a complete Raw Input numpad milestone record or a whole-device Controller
+Passport. See the [milestone audit](docs/FIRST_MILESTONE_AUDIT.md).
 
-Descriptor-only evidence now shows the attached K15 as one four-interface
+Historical descriptor-only evidence records the K15 as one four-interface
 `1A2C:2D43` keyboard group, the user-identified Targus numberpad candidate as one
 `05A4:9862` keyboard interface, and the Razer Tartarus as one two-interface
 `1532:0201` keyboard group. The attached G13 is one single-interface `046D:C21C`,
@@ -50,8 +55,8 @@ below Functional/Verified. The G13 additionally has passing finite input-functio
 and one-control mapped-output records. See the
 [G13 support boundary](docs/LOGITECH_G13.md).
 
-Windows currently enumerates the attached APC MINI through Tappy's native WinMM
-provider and successfully opens its input port. An attended spot check showed real
+Windows enumeration and an attended APC MINI check exercised Tappy's native WinMM
+provider and input-port opening. The spot check showed real
 physical APC MINI note events selecting and illuminating persistent Tappy squares.
 The exact `APC MINI` name now receives a fixed 99-direction assignment surface and
 a separate live photo locator immediately on confirmation. MIDI note on/off,
@@ -61,9 +66,9 @@ deterministic tests. The spot check is not a finite all-control HIL record, so t
 device remains below Functional/Verified. See the
 [APC MINI v1 support boundary](docs/AKAI_APC_MINI_V1.md).
 
-Akai Fire support is research-stage: a Fire is connected and enumerated on
-TESTBED (USB `09E8:0043`, exact WinMM name `FL STUDIO FIRE`, both confirmed by
-direct enumeration). A code-defined 99-control surface (20 buttons, the 64-pad
+Akai Fire support is code-supported with attended hardware spot checks (USB
+`09E8:0043`, exact WinMM name `FL STUDIO FIRE`, recorded by enumeration). A
+code-defined 99-control surface (20 buttons, the 64-pad
 grid, and 5 touch/relative-rotation encoders) publishes immediately on
 confirmation, with the encoders isolated on their own row above the pads and a
 gap column separating Mute/Solo from the pad grid, and a processed photo locator
@@ -79,12 +84,13 @@ confirmed working, including several custom colors across more than one pad.
 A second, simultaneously-connected Fire is also recognized (its WinMM name
 carries a leading-number prefix, confirmed against two real units), and a
 longer-lived bug where a Fire confirmed before the encoder/pad-grid
-separation kept its stale, scrambled layout forever has been fixed. Button/
-rectangle/bank LEDs and the OLED display are
-researched but not implemented. A first LED-animation milestone (procedural
-effects — rainbow wave, chase, breathe, sparkle, color wipe — saved in a named
-library with adjustable playback speed) is implemented for the Fire and APC
-MINI but not yet physically confirmed; see
+separation kept its stale, scrambled layout forever has been fixed. The Modes/Bank
+indicator follows Tappy's bank; the OLED offers live status, a Tappy logo, and a
+scrolling wordmark. These have attended hardware confirmation. Other Fire
+button/rectangle LED protocols remain unimplemented. LED animations include
+procedural effects, painted frames, a saved library, adjustable speed, and a
+shared canvas across confirmed Fire/APC MINI devices; attended hardware checks
+are recorded in the model and animation notes, not a complete Controller Passport. See
 [LED animations](docs/LED_ANIMATIONS.md). See the
 [Fire support boundary](docs/AKAI_FIRE.md).
 
@@ -95,8 +101,11 @@ tray identity. On 2026-09-04 the owner also authorized engineering and certifica
 work for the optional signed exclusive-input subsystem. An unsigned KMDF lab scaffold,
 managed wire client, and deliberately status-only LocalSystem broker scaffold now
 build locally. The driver and service have never been signed, installed, loaded, or
-approved for distribution, and this does not yet authorize a
-packaged software release, website publication, or production hosting. No public software license has been selected or granted;
+approved for distribution. The owner separately authorized the September 21
+source and Tappy website sync, including selected controller photos; see D-040 in
+[decisions](docs/DECISIONS.md). The website is live at
+[terkwerx.com/tappy](https://www.terkwerx.com/tappy/). This does not authorize a
+packaged software release or imply certification. No public software license has been selected or granted;
 all rights are reserved. Source visibility does not imply permission to use,
 redistribute, or create derivative works from Tappy code or binaries. External
 contributions should not be submitted or merged until the owner defines contribution
@@ -114,8 +123,9 @@ release gates, and anti-cheat posture are documented in
 
 ## Safety and privacy
 
-- Tappy never silently chooses the first controller. A controller must be selected,
-  identified by a press-and-release check, and explicitly confirmed.
+- Tappy never silently chooses the first controller. First use requires selection,
+  a press-and-release check, and confirmation. Remembered restoration requires the
+  same saved identity and neutral state; absent or ambiguous devices are not guessed.
 - Events from unselected controllers are discarded before control tracking, mapping,
   diagnostics, or UI publication.
 - Ordinary diagnostics retain aggregate counts and current state, not typed text or
@@ -182,16 +192,20 @@ installer/               Unique per-user Inno Setup definition
 The raw and processed files under `PAD IMAGES` are separately managed reference
 artwork. They are preserved but not shipped or treated as hardware/protocol evidence
 until source rights, exact models, and reviewer approval are recorded. The tracked
-G13 locator PNG is the narrow exception: it was made from the owner's own submitted
-photo, approved for this UI use, stripped to a transparent device cutout, embedded
-as an application resource, and matched only to exact G13 identity.
+controller derivatives have individually recorded integration/approval scopes in
+[the asset inventory](docs/ASSET_INVENTORY.md), including the owner-created G13
+photo and the September 21 Targus, Microsoft, Tartarus, and Fire publication approval.
+This is not blanket permission to ship the raw reference collection.
 
 ## Non-goals for this milestone
 
 Global blocking, per-device exclusive input, generic learned raw-HID support beyond
-the dedicated G13 provider, absolute analog MIDI value mappings, MIDI SysEx input and
-feedback, joystick input providers, virtual-gamepad output, variables,
-gesture/toggle/layer actions, G13 LCD/per-key lighting output, complete Tippy parity,
-controller support packs, polished brand
-artwork, and public packaged/binary distribution remain future work. Their extension
+the dedicated G13 provider, absolute analog MIDI value mappings, MIDI SysEx input
+and clock, joystick input providers, virtual-gamepad output, variables,
+general tap/double-tap/long-press gestures, momentary/one-shot layers, G13 LCD/per-key
+lighting output, complete Tippy parity, authenticated controller support packs,
+and public packaged/binary distribution remain future work. Fixed/next/previous
+and toggle bank assignments, cross-controller bank targets, same-controller input
+combinations, model-specific lighting, and approved branding already exist; the
+[parity matrix](docs/PARITY_MATRIX.md) distinguishes their limits. Their extension
 boundaries are documented; the UI and README do not advertise them as complete.

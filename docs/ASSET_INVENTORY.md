@@ -4,8 +4,10 @@ The source images under `F:\TAPPY\PAD IMAGES` predate this project-start package
 The separate controller-image processing handoff is complete and reconciled below:
 all source byte streams were preserved, two PNG originals were relocated under
 `originals`, and eight transparent derivatives were produced. Those controller
-images remain raw/reference candidates, not approved application assets. The
-separate owner-approved Tappy brand set is recorded below and is embedded in the app.
+images began as raw/reference candidates. Selected runtime integrations and later
+owner approvals are recorded chronologically below, including the September 21
+public-publication scope. The raw collection is not blanket-approved. The separate
+owner-approved Tappy brand set is recorded below and is embedded in the app.
 
 | Initial source filename | Likely device/category | Initial status |
 |---|---|---|
