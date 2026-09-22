@@ -4,7 +4,28 @@ This record separates deterministic software evidence from packaged-artifact and
 physical-hardware evidence. Passing automated tests does not certify a controller,
 prove 6KRO/NKRO behavior, or establish physical latency.
 
-## 2026-09-21 current source-tree verification
+## 2026-09-22 clean local checkpoint
+
+Candidate `a681a640411f142eca0ede981d5163b492caf151` passed from a fresh detached
+local checkout: locked restore, Release build with zero warnings/errors, all
+**925 .NET tests**, **7 package-provenance checks**, **12 kit-safeguard checks**,
+and `dotnet format --verify-no-changes --no-restore`. The actual published and
+freshly extracted app both passed all four readiness checks with zero injected
+input. Package and keypad-kit manifests both record `source.dirty: false`.
+
+The self-contained diagnostic tools passed locked publishing and `--help`. All
+four actual kit launcher scenarios passed without `-Arm`, from outside the kit
+folder, without creating physical evidence. The prepared kit requires PowerShell
+7.2+ and has not been transferred to or run on TESTBED. Exact hashes, corrected
+publishing/formatting settings, local artifact locations and limitations are in
+[the checkpoint report](LOCAL_CHECKPOINT_2026-09-22.md).
+
+Existing G13 results are credited in the [hardware evidence index](HARDWARE_EVIDENCE_INDEX.md).
+The remaining representative Raw Input keypad checks are not replaced by these
+software results. No new physical verification, GitHub push, website deployment,
+driver action, or Tippy change occurred.
+
+## 2026-09-21 source-tree verification (historical checkpoint)
 
 The handoff baseline was independently rerun locally: `dotnet build Tappy.slnx
 -c Debug --no-restore` completed with zero warnings/errors; `dotnet test
@@ -45,7 +66,8 @@ The corrected local packaging run again built with zero warnings/errors, passed
 all 925 tests, and passed all four readiness checks in both the published directory
 and fresh ZIP extraction with zero injected input. Its manifest is at
 `artifacts/milestone-audit-20260921/package/`; it correctly says `source.dirty: true`
-because this follow-up is not committed or pushed. All three payload hashes are
+because this follow-up was uncommitted when built. It is superseded by the clean
+September 22 local checkpoint above, not relabeled. All three historical payload hashes are
 identical to the clean checkpoint above. No app behavior, hardware configuration,
 hosted website, or Tippy file changed in this follow-up. Exact hashes and remaining
 gates are summarized in [the milestone audit](FIRST_MILESTONE_AUDIT.md).

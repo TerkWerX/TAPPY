@@ -1716,6 +1716,12 @@ comments. Set the C# formatter's `end_of_line` to LF in `.editorconfig`, matchin
 the existing Git policy. This is a reproducibility correction, not an application
 logic change; the final candidate must pass formatting from its clean checkout.
 
+**Result:** `a681a640411f142eca0ede981d5163b492caf151` passed fresh-checkout Release
+build, all 925 .NET tests, 7 provenance checks, 12 kit checks, formatting and both
+zero-input portable readiness audits. Same-revision self-contained app/tools and
+an unarmed, hash-verified kit are prepared locally. Exact retained evidence and
+the remaining attended boundary are in `LOCAL_CHECKPOINT_2026-09-22.md`.
+
 No TESTBED access, SSH transfer, hardware capture, input injection, driver action,
 GitHub push, website deployment or Tippy change is authorized by this local work.
 Actual physical results remain pending. See `HARDWARE_EVIDENCE_INDEX.md` and

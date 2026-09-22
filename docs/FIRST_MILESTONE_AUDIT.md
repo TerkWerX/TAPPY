@@ -1,4 +1,4 @@
-# First-milestone evidence audit — 2026-09-21
+# First-milestone evidence audit — 2026-09-21, updated 2026-09-22
 
 ## Outcome
 
@@ -21,6 +21,21 @@ also reviews the attended notes accompanying the G13 JSON. They explicitly recor
 successful held-unplug/reconnect and Emergency-stop recovery. The JSON's lack of
 intrinsic device attribution does not negate the associated attended G13 result.
 The keyboard/numpad provider's missing evidence remains a separate gap.
+
+## September 22 clean local checkpoint
+
+The approved follow-up is complete at local candidate
+`a681a640411f142eca0ede981d5163b492caf151`. A fresh detached local checkout passed
+locked restore, Release build with zero warnings/errors, all 925 .NET tests,
+seven package-provenance checks, twelve kit-safeguard checks, formatting, and both
+published/extracted portable readiness audits with zero injected input. The
+same-revision self-contained keypad kit is prepared and unarmed. Both manifests
+record clean source; no new GitHub CI run or publication is claimed.
+
+See the [local checkpoint report](LOCAL_CHECKPOINT_2026-09-22.md) for exact hashes,
+artifact paths, the diagnostic packaging/line-ending corrections and remaining
+physical scope. The September 21 records below remain historical, not current
+uncommitted-work instructions.
 
 ## September 21 software/package checkpoint
 
@@ -55,9 +70,10 @@ Local evidence locations (ignored, not part of the website or source publication
 | Tappy.exe SHA-256 (both payloads) | `8D76A39EDA8D662DB9AEDA771407BC604AD1413598B2B309FA2BF5307CFFF5B6` |
 | Retained publish/extraction audit | `artifacts/staging/tappy-portable-13132ecd2db244dfae2a378ee327f3aa/`; includes `published-readiness.json` and `archive-readiness.json` |
 
-The corrected manifest explicitly says `source.dirty: true`, because this local
-follow-up is uncommitted and unpushed. Do not describe it as a new clean-checkout CI
-result. Its archive hash differs because ZIP metadata may differ; compare the
+The September 21 corrected manifest explicitly says `source.dirty: true`, because
+that follow-up was uncommitted when built. Its manifest remains unchanged; the
+September 22 checkpoint above supersedes it. Do not describe this historical run
+as a new clean-checkout CI result. Its archive hash differs because ZIP metadata may differ; compare the
 manifest's individual payload hashes when checking application equivalence.
 
 ## Requirement-by-requirement decision
@@ -67,14 +83,14 @@ Test names below refer to current checked-in suites, all exercised by the local 
 
 | Kickoff gate | Evidence inspected | Decision / remaining work |
 |---|---|---|
-| 1. Clean checkout builds and all automated tests pass | Exact-revision clean CI above; current local 925-test run; locked restore and package workflow inspected | **Proved for the clean checkpoint and unchanged application payload.** Local packaging follow-up also passes, but is not yet committed/CI-tested. |
+| 1. Clean checkout builds and all automated tests pass | September 21 exact-revision CI; September 22 fresh local clone at `a681a64`, 925 tests and 19 script checks; clean package and kit manifests | **Proved for the recorded checkpoints.** Follow-up committed and clean-checkout tested locally; no new GitHub CI run claimed. |
 | 2. No Tippy executable/data/installer/profile/mutex/startup/URL/branding identity | `eng/product-identity.json`, `ProductIdentity.cs`, `ProductIdentityTests`, `Tappy.App.csproj`, `installer/Tappy.iss`, approved hand assets; runtime/installer/identity scan has no Tippy or pedal-decoder matches | **Software identity proved.** No Tippy file was modified or executed in this audit; installing both products together remains a later release check. |
 | 3. Deliberate spare Raw Input device identification and confirmation | `ControllerActivationGate`, selected-target rejection in `RawInputKeyboardProvider`, activation/runtime tests and `TypingKeyboardProtectionTests` | **Software proved; attended first-identification record pending.** Guarded restoration of a previously confirmed identity is not first-device auto-selection; D-018 and owner instructions govern it. |
 | 4. Physical scan/extended/make-break identity, not characters | `KeyboardPacketNormalizer`, `ControlId`, `KeyboardPacketNormalizerTests.PreservesLeftRightAndExtendedIdentity`, `.PreservesE1BreakAndRepeatShapeInCoreSignal`, numpad/navigation fixtures | **Software proved.** Packet fields retain device, scan, E0/E1 and transition. Record the numpad's actual aliases rather than inventing unreported controls. |
 | 5. Accurate press/release/repeat/simultaneous illumination | `MainViewModelTests` physical-press, repeat, FIFO/pulse and simultaneous-state cases; provider/state-tracker tests | **Software proved; complete current numpad T02–T03 record pending.** Earlier visual spot checks do not establish every physical state/rollover case. |
 | 6. Harmless mapping in Rehearsal and normal mode without recursion | `MappingEngineTests.RehearsalRecognizesPressAndReleaseWithoutOutput`, self-marker/device-less rejection, repeat/shared-owner/ancestry/rate tests; readiness smoke | **Software proved; numpad T04–T06 pending.** G13 normal-output witnesses are useful but do not replace the Raw Input numpad case. |
 | 7. Accurate original-input pass-through label and behavior | Source-mode model and banner; provider registers observational input, not a suppressing hook/filter; original-input witness contract | **Code/label proved; attributable numpad T07 pending.** No claim of exclusive remapping. |
-| 8. Held-unplug releases output owned by that key | `MappingEngineTests.DisconnectReleasesOnlyThatControllersOwnedOutputs`, runtime/provider disconnect and shared-output tests; historical G13 held-unplug JSON | **Software proved; current Raw Input numpad T10 pending.** Output-only G13 evidence has no intrinsic source attribution. |
+| 8. Held-unplug releases output owned by that key | `MappingEngineTests.DisconnectReleasesOnlyThatControllersOwnedOutputs`, runtime/provider disconnect and shared-output tests; historical G13 held-unplug JSON with attended source/action notes | **Software proved; G13 attended result credited; current Raw Input numpad T10 pending.** The JSON alone has no intrinsic source attribution; the associated notes supply its narrow G13/G1 scope. |
 | 9. Profile reload preserves identity/layout/layer/binding | `AtomicProfileStoreTests`, profile snapshots, runtime reload tests, `RememberedReconnectTests`, and published/extracted profile-round-trip smoke | **Software/package proved; attended T08 pending.** Startup/reconnect can restore eligible confirmation but leaves macro output in Rehearsal. |
 | 10. Emergency stop and independent mouse/tray escape | Unique global hotkey constants, runtime/engine stop tests, window and tray composition; output-release failure interlock | **Software paths exist; complete attended T09 pending.** A fake output or compile does not prove physical hotkey registration and tray reachability. |
 | 11. No typed content/raw device path in support/debug output | Provider rejects unselected packets before tracking; `InputDiagnosticAggregate` stores counts only; `SnapshotContainsCountsButNoKeySequenceOrRawPath`; redaction and bounded-witness tests; package text/privacy checks | **Implemented diagnostic/package boundaries proved.** Separately armed keypad captures remain local diagnostic evidence; the final physical bundle still needs its privacy closeout. |
