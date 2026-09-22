@@ -34,7 +34,9 @@ New-Item -ItemType Directory -Path $output | Out-Null
 foreach ($name in @('Tappy.OutputWitness', 'Tappy.DeviceProbe')) {
     $folder = if ($name -eq 'Tappy.OutputWitness') { 'witness' } else { 'probe' }
     $destination = Join-Path $output $folder
-    & dotnet publish (Join-Path $repoRoot "tools/$name/$name.csproj") -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:RestoreLockedMode=true --output $destination
+    # Publishing properties belong to the executable projects, not global CLI
+    # properties that would change the restore graph of their shared libraries.
+    & dotnet publish (Join-Path $repoRoot "tools/$name/$name.csproj") -c Release -p:RestoreLockedMode=true --output $destination
     if ($LASTEXITCODE -ne 0) { throw "Failed to publish $name. Partial local bundle retained; do not use it." }
     $files = @(Get-ChildItem -LiteralPath $destination -Recurse -File)
     if ($files.Count -ne 1 -or $files[0].Name -ne "$name.exe") { throw 'Unexpected diagnostic tool payload.' }

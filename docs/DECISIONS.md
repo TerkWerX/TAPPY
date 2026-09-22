@@ -1704,6 +1704,12 @@ verifies hashes, stays unarmed by default, requires an attended acknowledgement,
 records interrupted starts and exit codes, and validates the resulting aggregate
 report without inventing device attribution. Original profiles are not overwritten.
 
+The first clean-checkout app audit passed, but locked publishing refused the
+diagnostic tools' undeclared self-contained runtime/single-file dependencies.
+Declare and lock their win-x64 publishing properties in the tool projects rather
+than relaxing locked restore. No diagnostic capture logic or application behavior
+changes. The successful replacement checkpoint is recorded with the local audit.
+
 No TESTBED access, SSH transfer, hardware capture, input injection, driver action,
 GitHub push, website deployment or Tippy change is authorized by this local work.
 Actual physical results remain pending. See `HARDWARE_EVIDENCE_INDEX.md` and
