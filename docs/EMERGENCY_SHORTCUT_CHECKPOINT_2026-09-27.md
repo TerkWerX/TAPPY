@@ -1,5 +1,15 @@
 # Ctrl+Alt+Esc checkpoint — September 27, 2026
 
+**Superseded after an unsuccessful attended check.** The following preparation
+record describes the original f74b697 candidate, not the current shortcut.
+The operator's emergency-stop attempt exited 5. The witness recorded two F24
+downs, one up and one duplicate down; both final held flags were false. The
+operator reported Chrome Remote Desktop disconnection and focus moving to
+Tappy, despite using TESTBED's physical keyboard. This is not an emergency-stop
+pass, independent proof of the stop callback, or a diagnosis of the duplicate
+event. Original reports and kit are preserved. D-046 replaces this chord with
+the owner-selected **Ctrl+Shift+Backspace**, requiring a no-held-output precheck.
+
 ## Outcome
 
 At the owner's request, **Ctrl+Alt+Esc** replaces Ctrl+Alt+Shift+F12 for Tappy's
@@ -63,7 +73,7 @@ TESTBED root: `C:\TappyLab\20260927-hotkey-f74b697`. New desktop shortcuts:
 The console reuses the previously approved portable PowerShell 7.6.6; no new
 installation or policy change was needed. Old shortcuts remain unchanged.
 
-## Next attended check
+## Original attended instructions (historical — do not retry this chord)
 
 Open the new app manually, verify the saved two-pad workspace and left NumPad1
 F24 hold binding, and keep both pads in Rehearsal until instructed. Check that

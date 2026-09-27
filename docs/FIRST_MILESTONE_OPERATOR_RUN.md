@@ -309,9 +309,16 @@ The focused-console witness cannot observe an output transition after a mouse cl
 moves foreground focus away from its console. Test the paths separately and state
 that boundary in the record.
 
+Before enabling output, keep all controllers in Rehearsal and all keys released.
+Focus a blank Notepad window on TESTBED and press **Ctrl+Shift+Backspace** on its
+typing keyboard. Confirm that remote access stays connected, Notepad keeps
+focus and Tappy disarms. Inspect the stop status with the mouse after observing
+focus. If any of those checks fail or a registration warning is present, stop;
+do not proceed with held output. This is a separate manual no-output check.
+
 1. Re-identify the Targus, enable normal output, and start the T06 `basic` witness.
 2. Keep the console focused, hold Targus Numpad 1 through repeat, and while it is
-   still down press `Ctrl+Alt+Esc` on the unselected primary keyboard. Release
+   still down press `Ctrl+Shift+Backspace` on the unselected primary keyboard. Release
    the Targus key afterward.
 3. Record an exact F24 down/up cycle, no final held output, Tappy disarmed, Rehearsal
    restored, and the emergency-stop status. A passing `basic` record does not encode

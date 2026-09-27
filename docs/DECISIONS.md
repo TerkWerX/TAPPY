@@ -109,8 +109,8 @@ Tappy endpoints. The reserved update endpoint is the Tappy-only GitHub
 milestone. The application, window, and tray icon is generated from the
 owner-approved single-letter tattooed-hand artwork.
 
-The emergency-shortcut choice above is historical; D-045 supersedes it with
-Ctrl+Alt+Esc. The remaining identity values are unchanged.
+The emergency-shortcut choice above is historical; D-045 initially replaced it,
+and D-046 now uses Ctrl+Shift+Backspace. The remaining identity values are unchanged.
 
 ## D-011 — Source publication is authorized; release decisions remain open
 
@@ -1794,3 +1794,30 @@ frozen matching app/tools/instructions kit for the new shortcut. Registration
 and message-routing tests use fake native registration, hidden WPF windows and
 no real input/output. An attended emergency-stop result on the updated candidate
 is still required; automated checks are not physical acceptance or certification.
+
+## D-046 — Avoid the remote-desktop disconnect shortcut
+
+**Status:** Owner selected Ctrl+Shift+Backspace, 2026-09-27.
+
+**Decision:** Replace D-045's Ctrl+Alt+Esc with **Ctrl+Shift+Backspace**; retain
+neither Esc nor F12 as an alternate. The owner used TESTBED's physical typing
+keyboard, but the session disconnected and focus moved away from the witness.
+Chromium's Windows host implementation explicitly registers Ctrl+Alt+Esc for
+disconnect ([source](https://chromium.googlesource.com/chromium/src/+/2d69088aaa9c1ce161c0faee988c54a7dfc797cc/remoting/host/disconnect_window_win.cc)).
+This explains a direct conflict, not every observed focus transition. Do not
+disable or change the remote-access program's escape route.
+
+The attempted T09 launcher exited 5 with an invalid/nonpassing result. Its
+focused-console witness observed duplicate F24 down, not the required balanced
+single cycle. Loss of focus prevents reliable attribution of that anomaly;
+preserve the reports, do not weaken assertions or relabel them as passing.
+
+Change the canonical registration constants and tests, current instructions and
+metadata. The all-controller stop/release callback, no-repeat behavior and mouse/
+tray recovery are unchanged. Registration still checks runtime conflicts; no
+shortcut is promised conflict-free in every app. Prepare a separate matching
+kit and preserve profiles and older candidates. First perform an attended
+Rehearsal-on, no-held-keys check from blank Notepad: the remote session and target
+focus must survive and Tappy must disarm. Only after that is confirmed may the
+held-output witness be repeated. No new physical pass, public release, driver
+change, security-policy change or certification follows from this patch.

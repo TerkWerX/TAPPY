@@ -50,14 +50,24 @@ no hard-coded `C:\TAPPY` path or writes into another checkout are required.
 |---|---|---|
 | Suppression (T05) | ON | `pwsh -NoProfile -File .\Run-KeypadCheck.ps1 -Scenario rehearsal -Arm`; press/release keypad 1 once |
 | Normal hold/repeat (T06) | OFF | `pwsh -NoProfile -File .\Run-KeypadCheck.ps1 -Scenario basic -Arm`; hold 1 through repeat, then release when prompted |
-| Global emergency stop (T09) | OFF | `pwsh -NoProfile -File .\Run-KeypadCheck.ps1 -Scenario emergency-stop -Arm`; hold 1 through repeat, invoke **Ctrl+Alt+Esc** on the primary keyboard before releasing 1 |
+| Global emergency stop (T09) | OFF | `pwsh -NoProfile -File .\Run-KeypadCheck.ps1 -Scenario emergency-stop -Arm`; hold 1 through repeat, invoke **Ctrl+Shift+Backspace** on the primary keyboard before releasing 1 |
 | Held-unplug (T10) | OFF | `pwsh -NoProfile -File .\Run-KeypadCheck.ps1 -Scenario held-unplug -Arm`; wait for the unplug prompt, unplug the pad while holding 1, and keep it held until the result |
 
-The current emergency shortcut is **Ctrl+Alt+Esc** (no Fn or function key).
+The current emergency shortcut is **Ctrl+Shift+Backspace** (no Esc, Alt, Fn or function key).
 Older frozen kits retain their original shortcut; do not pair a new launcher
 with an older app or modify a frozen kit. Use the complete matching updated kit.
 Another application can reserve the shortcut; if Tappy reports registration
 failure, stop and review it. Mouse and tray Emergency stop remain available.
+
+Before the first held-output emergency test on a new setup, check the shortcut
+with **both pads in Rehearsal, all keys released, and a blank Notepad window
+focused on TESTBED**. Press it on TESTBED's typing keyboard without holding a
+controller key. Remote access must remain connected, Notepad must keep focus,
+and Tappy must disarm (inspect it with the mouse only after checking focus).
+Record that observation separately, then deliberately re-identify the stopped
+pad before an output witness. A registration warning, disconnection or focus
+change blocks the held-output test. Do not retry the old Ctrl+Alt+Esc chord:
+it conflicts with Chrome Remote Desktop's disconnect shortcut.
 
 Keep the witness console focused and do not type unrelated input. Ctrl+C aborts
 the witness but does **not** release Tappy-owned output. Use Tappy's emergency

@@ -5,8 +5,9 @@ For the later shutdown/recovery/save-hardening build, use the
 and has a new same-revision unarmed kit. The older checkpoint identities and
 physical evidence below remain historical, not evidence for the newer executable.
 The subsequent [Ctrl+Alt+Esc checkpoint](EMERGENCY_SHORTCUT_CHECKPOINT_2026-09-27.md)
-has 966 passing tests and the current matching TESTBED kit. Its physical shortcut
-check remains pending; this historical audit does not prefill that result.
+has 966 passing tests, but its attended shortcut attempt failed amid a Chrome
+Remote Desktop conflict. D-046 replaces the chord with Ctrl+Shift+Backspace;
+this historical audit does not prefill a physical result for the replacement.
 
 ## Outcome
 

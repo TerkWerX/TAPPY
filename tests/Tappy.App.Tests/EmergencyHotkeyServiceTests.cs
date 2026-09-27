@@ -23,8 +23,8 @@ public sealed class EmergencyHotkeyServiceTests
             Assert.Equal(new WindowInteropHelper(window).Handle, registration.Window);
             Assert.Equal(0x5450, registration.Id);
             Assert.Equal(ProductIdentity.EmergencyHotKeyModifiers | 0x4000u, registration.Modifiers);
-            Assert.Equal(0x4003u, registration.Modifiers);
-            Assert.Equal(0x1Bu, registration.VirtualKey);
+            Assert.Equal(0x4006u, registration.Modifiers);
+            Assert.Equal(0x08u, registration.VirtualKey);
             service.Dispose();
             service.Dispose();
             Assert.False(service.IsRegistered);

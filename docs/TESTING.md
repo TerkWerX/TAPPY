@@ -4,7 +4,7 @@ This record separates deterministic software evidence from packaged-artifact and
 physical-hardware evidence. Passing automated tests does not certify a controller,
 prove 6KRO/NKRO behavior, or establish physical latency.
 
-## 2026-09-27 Ctrl+Alt+Esc follow-up (current candidate)
+## 2026-09-27 Ctrl+Alt+Esc follow-up (superseded after failed attended check)
 
 The owner selected a one-handed emergency shortcut without Fn/F12. Candidate
 `f74b697767f7e0488c2e92eea877fe9b024b7e05` passes a fresh-checkout Release build,
@@ -13,7 +13,11 @@ zero-input portable readiness audits. A separate matching kit is on TESTBED;
 the owner closed the app before profiles were backed up. All four unarmed
 launcher checks passed there, without starting the app, witness or probe.
 See [the shortcut checkpoint](EMERGENCY_SHORTCUT_CHECKPOINT_2026-09-27.md) for
-exact hashes and the still-pending attended emergency-stop check. Earlier
+exact hashes. The subsequent emergency-stop attempt exited 5: duplicate F24
+down was observed, and the owner reported remote disconnection and focus loss.
+It is not a pass or proof that Tappy's stop callback executed. D-046 replaces
+the conflicting chord with Ctrl+Shift+Backspace; first verify it without held
+output. Earlier
 results retain their original scope; none is relabeled as a pass for this binary.
 
 ## 2026-09-27 clean hardening checkpoint (earlier candidate)

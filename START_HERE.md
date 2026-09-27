@@ -36,9 +36,11 @@ Those changes are now committed locally and verified from a fresh checkout; the
 unarmed kit and the remaining attended checks. It supersedes the older kit for
 testing this behavior, without overwriting that historical evidence.
 The later [Ctrl+Alt+Esc checkpoint](docs/EMERGENCY_SHORTCUT_CHECKPOINT_2026-09-27.md)
-replaces the Fn-dependent emergency chord and supplies the current matching kit
-on TESTBED. Its physical emergency-stop check is still pending; earlier attended
-results remain scoped to their original candidate.
+failed the attended shortcut check because of a Chrome Remote Desktop conflict.
+The owner selected **Ctrl+Shift+Backspace** instead (D-046). Check it with all
+controllers in Rehearsal and no held keys before another output witness. Earlier
+attended results remain scoped to their original candidate; no physical shortcut
+pass is claimed for the replacement yet.
 Multi-device tabs,
 remembered reconnect, model-specific numpad/Tartarus layouts, MIDI/Fire input,
 lighting, OLED modes, bank routing, combinations, and layout tools have since
