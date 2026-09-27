@@ -34,7 +34,9 @@ on press or release, remain owned until release, or repeat while held. The miles
 the deliberately harmless F24 mapping. The 2026-09-27 local Release solution build passes with zero
 warnings or errors; 966 current automated tests pass
 (Core 151, Windows 280, App 432, Input Broker 16, G13 HIL tool 25, Output Witness 62).
-The current emergency shortcut is **Ctrl+Shift+Backspace**. The earlier
+The current emergency shortcut is **Ctrl+Shift+Backspace**; its
+[verified local kit](docs/BACKSPACE_SHORTCUT_CHECKPOINT_2026-09-27.md) is separate
+from older candidates. The earlier
 [Ctrl+Alt+Esc candidate](docs/EMERGENCY_SHORTCUT_CHECKPOINT_2026-09-27.md) conflicted
 with Chrome Remote Desktop and is superseded by D-046 in
 [the decision record](docs/DECISIONS.md). Verify the replacement with Rehearsal on

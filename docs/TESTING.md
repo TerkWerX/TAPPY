@@ -4,6 +4,15 @@ This record separates deterministic software evidence from packaged-artifact and
 physical-hardware evidence. Passing automated tests does not certify a controller,
 prove 6KRO/NKRO behavior, or establish physical latency.
 
+## 2026-09-27 Ctrl+Shift+Backspace replacement (current candidate)
+
+Candidate `84c7e6dc3ce61344eae03110d8d64ba05f647398` replaces the conflicting
+shortcut. A fresh detached clone passes the zero-warning/error Release build,
+966 .NET tests, 7 provenance checks, 12 unarmed kit checks, formatting and both
+zero-input readiness audits. The app/tools/instructions share one clean revision.
+See [the replacement checkpoint](BACKSPACE_SHORTCUT_CHECKPOINT_2026-09-27.md) for
+hashes and the required no-held-output precheck. No physical pass is claimed.
+
 ## 2026-09-27 Ctrl+Alt+Esc follow-up (superseded after failed attended check)
 
 The owner selected a one-handed emergency shortcut without Fn/F12. Candidate

@@ -37,7 +37,9 @@ unarmed kit and the remaining attended checks. It supersedes the older kit for
 testing this behavior, without overwriting that historical evidence.
 The later [Ctrl+Alt+Esc checkpoint](docs/EMERGENCY_SHORTCUT_CHECKPOINT_2026-09-27.md)
 failed the attended shortcut check because of a Chrome Remote Desktop conflict.
-The owner selected **Ctrl+Shift+Backspace** instead (D-046). Check it with all
+The owner selected **Ctrl+Shift+Backspace** instead (D-046); its
+[replacement checkpoint](docs/BACKSPACE_SHORTCUT_CHECKPOINT_2026-09-27.md) passes
+the local build/package checks. Check it with all
 controllers in Rehearsal and no held keys before another output witness. Earlier
 attended results remain scoped to their original candidate; no physical shortcut
 pass is claimed for the replacement yet.
