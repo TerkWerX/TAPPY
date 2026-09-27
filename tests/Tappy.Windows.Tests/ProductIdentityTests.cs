@@ -1,4 +1,5 @@
 using System.Reflection;
+using System.Text.Json;
 
 namespace Tappy.Windows.Tests;
 
@@ -17,8 +18,19 @@ public sealed class ProductIdentityTests
         Assert.Equal(
             "https://api.github.com/repos/TerkWerX/TAPPY/releases/latest",
             ProductIdentity.UpdateEndpointUrl);
-        Assert.Equal(0x7Bu, ProductIdentity.EmergencyHotKeyVirtualKey);
-        Assert.Equal(0x0007u, ProductIdentity.EmergencyHotKeyModifiers);
+        Assert.Equal(0x1Bu, ProductIdentity.EmergencyHotKeyVirtualKey);
+        Assert.Equal(0x0003u, ProductIdentity.EmergencyHotKeyModifiers);
+        Assert.Equal("Ctrl+Alt+Esc", ProductIdentity.EmergencyHotKeyDisplayText);
+    }
+
+    [Fact]
+    public void EmergencyShortcutManifestAndHelpMatchTheRuntimeIdentity()
+    {
+        using var manifest = JsonDocument.Parse(File.ReadAllText(
+            Path.Combine(AppContext.BaseDirectory, "product-identity.json")));
+        Assert.Equal(ProductIdentity.EmergencyHotKeyDisplayText,
+            manifest.RootElement.GetProperty("emergencyHotkey").GetString());
+        Assert.Contains(ProductIdentity.EmergencyHotKeyDisplayText, ProductIdentity.EmergencyStopHelpText);
     }
 
     [Fact]

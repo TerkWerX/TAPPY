@@ -6,6 +6,7 @@ using System.Windows.Input;
 using System.Windows.Threading;
 using Tappy.App.Services;
 using Tappy.App.ViewModels;
+using Tappy.Windows;
 
 namespace Tappy.App;
 
@@ -243,7 +244,7 @@ public partial class MainWindow : Window
             () => Dispatcher.Invoke(() => StopAll("notification-area command")),
             () => Dispatcher.BeginInvoke(async () => await ExitApplicationAsync(), DispatcherPriority.Send));
 
-        if (!_hotkey.Register(this, () => StopAll("Ctrl+Alt+Shift+F12"), out var error))
+        if (!_hotkey.Register(this, () => StopAll(ProductIdentity.EmergencyHotKeyDisplayText), out var error))
         {
             _viewModel.ReportPersistentStatusWarning(
                 error ?? "The emergency hotkey could not be registered. Mouse and tray recovery remain available.");

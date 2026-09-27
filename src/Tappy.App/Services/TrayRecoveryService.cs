@@ -1,4 +1,5 @@
 using System.Drawing;
+using Tappy.Windows;
 using Forms = System.Windows.Forms;
 
 namespace Tappy.App.Services;
@@ -17,7 +18,12 @@ public sealed class TrayRecoveryService : IDisposable
         _ownedIcon = CreateApplicationIcon();
         var menu = new Forms.ContextMenuStrip();
         menu.Items.Add("Show Tappy", null, (_, _) => show());
-        menu.Items.Add("Emergency stop — release Tappy output", null, (_, _) => emergencyStop());
+        var emergencyItem = new Forms.ToolStripMenuItem("Emergency stop — release Tappy output", null, (_, _) => emergencyStop())
+        {
+            ShortcutKeyDisplayString = ProductIdentity.EmergencyHotKeyDisplayText,
+            ToolTipText = ProductIdentity.EmergencyStopHelpText
+        };
+        menu.Items.Add(emergencyItem);
         menu.Items.Add(new Forms.ToolStripSeparator());
         menu.Items.Add("Exit Tappy", null, (_, _) => exit());
 

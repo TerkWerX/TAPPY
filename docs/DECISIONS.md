@@ -109,6 +109,9 @@ Tappy endpoints. The reserved update endpoint is the Tappy-only GitHub
 milestone. The application, window, and tray icon is generated from the
 owner-approved single-letter tattooed-hand artwork.
 
+The emergency-shortcut choice above is historical; D-045 supersedes it with
+Ctrl+Alt+Esc. The remaining identity values are unchanged.
+
 ## D-011 — Source publication is authorized; release decisions remain open
 
 **Status:** Partially resolved 2026-09-02.
@@ -1770,3 +1773,24 @@ candidate or kit; see `LOCAL_CHECKPOINT_2026-09-27.md`.
 
 Physical acceptance, signing/distribution and driver/security certification remain
 separate gates. Existing user profiles, Tippy, GitHub and the hosted site are unchanged.
+
+## D-045 — One-handed emergency stop without a function-key layer
+
+**Status:** Owner selected Ctrl+Alt+Esc during attended Targus testing, 2026-09-27.
+
+**Decision:** Replace D-010's Ctrl+Alt+Shift+F12 default with **Ctrl+Alt+Esc**.
+The TESTBED keyboard needs Fn for F12, making the old chord impractical while
+holding a controller key. F12 is also reserved for debuggers by Windows
+([RegisterHotKey documentation](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-registerhotkey)).
+Do not keep it as a fallback. Use one product-identity definition for registration,
+status, tooltip, accessibility and tray shortcut text; keep no-repeat registration
+and runtime failure reporting. A conflict does not disable the mouse/tray escape.
+The all-controller stop/release behavior and protected typing keyboard are unchanged.
+
+Update the current launcher and runbooks, not archived kits or recorded results.
+Preserve the earlier same-revision candidate and its attended Rehearsal, normal
+output and save/reopen evidence at their original scope. Prepare a separately
+frozen matching app/tools/instructions kit for the new shortcut. Registration
+and message-routing tests use fake native registration, hidden WPF windows and
+no real input/output. An attended emergency-stop result on the updated candidate
+is still required; automated checks are not physical acceptance or certification.

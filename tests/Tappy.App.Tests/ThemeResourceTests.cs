@@ -57,6 +57,18 @@ public sealed class ThemeResourceTests
     }
 
     [Fact]
+    public void Emergency_stop_button_exposes_the_canonical_shortcut_to_mouse_and_accessibility_users()
+    {
+        var document = XDocument.Load(SourcePath("src", "Tappy.App", "MainWindow.xaml"));
+        var button = document.Descendants().Single(element =>
+            element.Name.LocalName == "Button" && element.Attribute("Click")?.Value == "EmergencyStop_OnClick");
+        Assert.Equal("clr-namespace:Tappy.Windows;assembly=Tappy.Windows", document.Root!.GetNamespaceOfPrefix("platform")?.NamespaceName);
+        Assert.Equal("{x:Static platform:ProductIdentity.EmergencyStopHelpText}", button.Attribute("ToolTip")?.Value);
+        Assert.Equal("{x:Static platform:ProductIdentity.EmergencyStopHelpText}", button.Attribute("AutomationProperties.HelpText")?.Value);
+        Assert.Equal("{x:Static platform:ProductIdentity.EmergencyHotKeyDisplayText}", button.Attribute("AutomationProperties.AcceleratorKey")?.Value);
+    }
+
+    [Fact]
     public void High_contrast_combo_box_uses_system_window_colors()
     {
         var document = XDocument.Load(

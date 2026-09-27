@@ -3,6 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="clr-namespace:Tappy.App.ViewModels"
         xmlns:services="clr-namespace:Tappy.App.Services"
+        xmlns:platform="clr-namespace:Tappy.Windows;assembly=Tappy.Windows"
         Title="Tappy — Put every key to work" Width="1120" Height="760"
         MinWidth="760" MinHeight="540" WindowStartupLocation="CenterScreen"
         Icon="/Tappy;component/Assets/Icons/tappy.ico"
@@ -182,6 +183,9 @@
                 <Button Content="About" Click="About_OnClick" />
                 <Button Content="Emergency stop" Click="EmergencyStop_OnClick"
                         Foreground="White" Background="#B4233B" BorderBrush="{DynamicResource DangerBrush}"
+                        ToolTip="{x:Static platform:ProductIdentity.EmergencyStopHelpText}"
+                        AutomationProperties.AcceleratorKey="{x:Static platform:ProductIdentity.EmergencyHotKeyDisplayText}"
+                        AutomationProperties.HelpText="{x:Static platform:ProductIdentity.EmergencyStopHelpText}"
                         AutomationProperties.Name="Emergency stop and release all Tappy output" />
             </WrapPanel>
         </Grid>

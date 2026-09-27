@@ -28,9 +28,9 @@ Write-Host 'Confirm the intended spare keypad, protect the typing keyboard, and 
 Write-Host 'The selected NumPad1 control must HOLD F24 UNTIL RELEASE. Preserve the original assignment.'
 Write-Host "Manually set Rehearsal $mode. Release all controls and keep THIS console focused."
 Write-Host 'Close this window if not ready. Ctrl+C aborts capture; it does NOT release Tappy output.'
-Write-Host 'If output sticks, use Ctrl+Alt+Shift+F12 or the mouse/tray Emergency stop.'
+Write-Host 'If output sticks, use Ctrl+Alt+Esc or the mouse/tray Emergency stop.'
 if ($Scenario -eq 'emergency-stop') {
-    Write-Host 'SPECIAL ORDER: hold keypad 1 through repeat, then use Ctrl+Alt+Shift+F12 on the primary keyboard BEFORE releasing keypad 1.'
+    Write-Host 'SPECIAL ORDER: hold keypad 1 through repeat, then use Ctrl+Alt+Esc on the primary keyboard BEFORE releasing keypad 1.'
     Write-Host 'Record that ordering in the manual record; the basic witness cannot prove which emergency control you used.'
 }
 if ($Scenario -eq 'held-unplug') {

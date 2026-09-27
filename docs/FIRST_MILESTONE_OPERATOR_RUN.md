@@ -311,7 +311,7 @@ that boundary in the record.
 
 1. Re-identify the Targus, enable normal output, and start the T06 `basic` witness.
 2. Keep the console focused, hold Targus Numpad 1 through repeat, and while it is
-   still down press `Ctrl+Alt+Shift+F12` on the unselected primary keyboard. Release
+   still down press `Ctrl+Alt+Esc` on the unselected primary keyboard. Release
    the Targus key afterward.
 3. Record an exact F24 down/up cycle, no final held output, Tappy disarmed, Rehearsal
    restored, and the emergency-stop status. A passing `basic` record does not encode
