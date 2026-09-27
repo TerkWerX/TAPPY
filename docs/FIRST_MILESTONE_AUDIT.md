@@ -1,5 +1,10 @@
 # First-milestone evidence audit — 2026-09-21, updated 2026-09-22
 
+For the later shutdown/recovery/save-hardening build, use the
+[September 27 clean checkpoint](LOCAL_CHECKPOINT_2026-09-27.md). It passes 958 tests
+and has a new same-revision unarmed kit. The older checkpoint identities and
+physical evidence below remain historical, not evidence for the newer executable.
+
 ## Outcome
 
 **The first milestone is not yet complete.** The current application passes its

@@ -4,9 +4,25 @@ This record separates deterministic software evidence from packaged-artifact and
 physical-hardware evidence. Passing automated tests does not certify a controller,
 prove 6KRO/NKRO behavior, or establish physical latency.
 
-## 2026-09-27 local release-hardening check
+## 2026-09-27 clean hardening checkpoint
 
-The current uncommitted source passes a zero-warning, zero-error Release build and
+The owner-approved follow-up committed the hardening changes as
+`09f3c95349fed067e886d2f85aa19037d43624f9`. A fresh detached local clone passed locked
+restore, a zero-warning/error Release build, all **958 .NET tests**, **7 provenance
+checks**, **12 kit checks**, formatting and both zero-input portable readiness
+audits. Same-revision self-contained app/tools and a new unarmed keypad kit are
+prepared. Both manifests record `source.dirty: false`; the source stayed clean.
+
+All four actual kit launcher scenarios also passed without `-Arm`, from outside
+the kit folder, without creating physical evidence. The new kit is in
+`artifacts/local-checkpoint-20260927-verified/keypad-kit/`. Exact hashes and limits
+are in [the clean checkpoint report](LOCAL_CHECKPOINT_2026-09-27.md). The old
+September 22 kit remains unchanged. No TESTBED access, capture, driver action,
+GitHub push or website deployment occurred.
+
+## 2026-09-27 local release-hardening check (earlier worktree audit)
+
+The earlier uncommitted source passed a zero-warning, zero-error Release build and
 **958 .NET tests** (Core 151, Windows 279, App 425, Input Broker 16, G13 HIL 25,
 Output Witness 62), with none failed or skipped. The 33 added cases cover shutdown
 ordering/deadlock prevention, save/recovery failures, independent tab cleanup,

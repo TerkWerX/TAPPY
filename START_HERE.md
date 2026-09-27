@@ -31,6 +31,10 @@ The September 27 local Release verification is 958 passing tests (Core 151, Wind
 App 425, Input Broker 16, G13 HIL tool 25, Output Witness 62). The
 [release-hardening review](docs/RELEASE_HARDENING_2026-09-27.md) records local shutdown,
 recovery and save-reliability fixes without promoting a public binary release.
+Those changes are now committed locally and verified from a fresh checkout; the
+[September 27 checkpoint](docs/LOCAL_CHECKPOINT_2026-09-27.md) identifies the new
+unarmed kit and the remaining attended checks. It supersedes the older kit for
+testing this behavior, without overwriting that historical evidence.
 Multi-device tabs,
 remembered reconnect, model-specific numpad/Tartarus layouts, MIDI/Fire input,
 lighting, OLED modes, bank routing, combinations, and layout tools have since

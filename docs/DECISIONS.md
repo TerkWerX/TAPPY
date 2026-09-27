@@ -1750,3 +1750,23 @@ A new attended candidate must be frozen separately before testing the new behavi
 No TESTBED/SSH, hardware capture, real input injection, driver action, publication,
 commit or Tippy change forms part of this pass. See
 `RELEASE_HARDENING_2026-09-27.md` for findings, retained evidence and remaining gates.
+
+## D-044 — Freeze and verify the hardened local candidate
+
+**Status:** Owner approved 2026-09-27; local checkpoint/kit preparation only.
+
+**Decision:** Commit the reviewed D-043 changes, rebuild from a fresh detached
+local clone, and prepare a new same-revision self-contained keypad kit. Preserve
+the old kit and historical G13 evidence. Do not connect to TESTBED, arm capture,
+install a driver or publish anything as part of preparation.
+
+**Result:** Candidate `09f3c95349fed067e886d2f85aa19037d43624f9` passes locked restore,
+zero-warning/error Release build, 958 .NET tests, 7 provenance and 12 kit checks,
+formatting, both zero-input portable readiness audits, and self-contained tool
+publishing/help. Both package and kit manifests record clean source. Four actual
+launcher scenarios without `-Arm` pass without creating physical evidence. A
+documentation-only follow-up records hashes and paths without mutating the frozen
+candidate or kit; see `LOCAL_CHECKPOINT_2026-09-27.md`.
+
+Physical acceptance, signing/distribution and driver/security certification remain
+separate gates. Existing user profiles, Tippy, GitHub and the hosted site are unchanged.

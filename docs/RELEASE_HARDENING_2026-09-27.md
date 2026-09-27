@@ -6,6 +6,11 @@ prioritized shutdown safety, truthful recovery, preservation of user work, corru
 settings, and stale UI claims. It is not an exhaustive security audit or a release
 approval.
 
+Follow-up: the owner subsequently authorized a local commit and clean-checkout
+build. The [new checkpoint report](LOCAL_CHECKPOINT_2026-09-27.md) identifies the
+committed candidate and unarmed kit. The worktree audit below remains its original
+historical evidence; its manifests are not relabeled.
+
 ## Problems corrected
 
 | Finding | Correction |
