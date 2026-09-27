@@ -27,14 +27,18 @@ website synchronization folder.
 
 The local repository, architecture, decision record, test projects, Raw Input
 keyboard slice, K15 ContainerId grouping, and dedicated G13 provider are established.
-The September 27 local Release verification is 958 passing tests (Core 151, Windows 279,
-App 425, Input Broker 16, G13 HIL tool 25, Output Witness 62). The
+The latest September 27 local Release verification is 966 passing tests (Core 151, Windows 280,
+App 432, Input Broker 16, G13 HIL tool 25, Output Witness 62). The
 [release-hardening review](docs/RELEASE_HARDENING_2026-09-27.md) records local shutdown,
 recovery and save-reliability fixes without promoting a public binary release.
 Those changes are now committed locally and verified from a fresh checkout; the
 [September 27 checkpoint](docs/LOCAL_CHECKPOINT_2026-09-27.md) identifies the new
 unarmed kit and the remaining attended checks. It supersedes the older kit for
 testing this behavior, without overwriting that historical evidence.
+The later [Ctrl+Alt+Esc checkpoint](docs/EMERGENCY_SHORTCUT_CHECKPOINT_2026-09-27.md)
+replaces the Fn-dependent emergency chord and supplies the current matching kit
+on TESTBED. Its physical emergency-stop check is still pending; earlier attended
+results remain scoped to their original candidate.
 Multi-device tabs,
 remembered reconnect, model-specific numpad/Tartarus layouts, MIDI/Fire input,
 lighting, OLED modes, bank routing, combinations, and layout tools have since

@@ -32,8 +32,11 @@ builder is used whether the selected source is a keyboard key, G13 control, or M
 note/pad/CC direction/program change. Assignments can run once
 on press or release, remain owned until release, or repeat while held. The milestone witness still uses
 the deliberately harmless F24 mapping. The 2026-09-27 local Release solution build passes with zero
-warnings or errors; 958 current automated tests pass
-(Core 151, Windows 279, App 425, Input Broker 16, G13 HIL tool 25, Output Witness 62). The
+warnings or errors; 966 current automated tests pass
+(Core 151, Windows 280, App 432, Input Broker 16, G13 HIL tool 25, Output Witness 62).
+The current emergency shortcut is **Ctrl+Alt+Esc**; its separately prepared
+[checkpoint](docs/EMERGENCY_SHORTCUT_CHECKPOINT_2026-09-27.md) retains the earlier
+kit/evidence and awaits the physical shortcut check. The
 [release-hardening review](docs/RELEASE_HARDENING_2026-09-27.md) records the latest
 shutdown, recovery and save-reliability fixes. Exact package and
 physical evidence boundaries are in [testing](docs/TESTING.md). The attended

@@ -4,6 +4,9 @@ For the later shutdown/recovery/save-hardening build, use the
 [September 27 clean checkpoint](LOCAL_CHECKPOINT_2026-09-27.md). It passes 958 tests
 and has a new same-revision unarmed kit. The older checkpoint identities and
 physical evidence below remain historical, not evidence for the newer executable.
+The subsequent [Ctrl+Alt+Esc checkpoint](EMERGENCY_SHORTCUT_CHECKPOINT_2026-09-27.md)
+has 966 passing tests and the current matching TESTBED kit. Its physical shortcut
+check remains pending; this historical audit does not prefill that result.
 
 ## Outcome
 

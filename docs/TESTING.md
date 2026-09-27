@@ -4,7 +4,19 @@ This record separates deterministic software evidence from packaged-artifact and
 physical-hardware evidence. Passing automated tests does not certify a controller,
 prove 6KRO/NKRO behavior, or establish physical latency.
 
-## 2026-09-27 clean hardening checkpoint
+## 2026-09-27 Ctrl+Alt+Esc follow-up (current candidate)
+
+The owner selected a one-handed emergency shortcut without Fn/F12. Candidate
+`f74b697767f7e0488c2e92eea877fe9b024b7e05` passes a fresh-checkout Release build,
+966 .NET tests, 7 provenance checks, 12 unarmed kit checks, formatting and both
+zero-input portable readiness audits. A separate matching kit is on TESTBED;
+the owner closed the app before profiles were backed up. All four unarmed
+launcher checks passed there, without starting the app, witness or probe.
+See [the shortcut checkpoint](EMERGENCY_SHORTCUT_CHECKPOINT_2026-09-27.md) for
+exact hashes and the still-pending attended emergency-stop check. Earlier
+results retain their original scope; none is relabeled as a pass for this binary.
+
+## 2026-09-27 clean hardening checkpoint (earlier candidate)
 
 The owner-approved follow-up committed the hardening changes as
 `09f3c95349fed067e886d2f85aa19037d43624f9`. A fresh detached local clone passed locked
