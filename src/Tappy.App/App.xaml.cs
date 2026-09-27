@@ -61,7 +61,7 @@ public partial class App : System.Windows.Application
             }
 
             _applicationLifecycle = new ApplicationLifecycleSignalSource();
-            var sessions = new ControllerSessionFactory(_applicationLifecycle);
+            var sessions = new ControllerSessionFactory(_applicationLifecycle, allowStartupRestore: previous is null);
             var animationLibrary = new AnimationLibraryStore(ProductIdentity.LocalDataRoot);
             var workspace = new ControllerWorkspace(sessions.Create, action =>
                 Dispatcher.BeginInvoke(action, DispatcherPriority.Render), ScheduleUiAfter,

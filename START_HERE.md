@@ -27,8 +27,11 @@ website synchronization folder.
 
 The local repository, architecture, decision record, test projects, Raw Input
 keyboard slice, K15 ContainerId grouping, and dedicated G13 provider are established.
-The September 21 Release verification is 925 passing tests (Core 151, Windows 279,
-App 392, Input Broker 16, G13 HIL tool 25, Output Witness 62). Multi-device tabs,
+The September 27 local Release verification is 958 passing tests (Core 151, Windows 279,
+App 425, Input Broker 16, G13 HIL tool 25, Output Witness 62). The
+[release-hardening review](docs/RELEASE_HARDENING_2026-09-27.md) records local shutdown,
+recovery and save-reliability fixes without promoting a public binary release.
+Multi-device tabs,
 remembered reconnect, model-specific numpad/Tartarus layouts, MIDI/Fire input,
 lighting, OLED modes, bank routing, combinations, and layout tools have since
 extended the first slice. The

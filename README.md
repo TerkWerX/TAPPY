@@ -17,8 +17,9 @@ keyboards, a dedicated Logitech G13 vendor-HID provider, and a native Windows MI
 input provider. First use requires deliberate selection, press/release
 identification, neutral state, and explicit confirmation. A previously confirmed
 device with a matching, non-ambiguous saved identity can restore its layout and
-confirmation after reconnect/restart; startup and USB reconnect keep macro output
-in Rehearsal. Emergency stop and faults revoke automatic recovery. Sleep recovery
+confirmation after a healthy reconnect/restart; startup and USB reconnect keep macro output
+in Rehearsal. An unclean previous session or recovery from a profile backup requires
+deliberate identification/confirmation again. Emergency stop and faults revoke automatic recovery. Sleep recovery
 can restore the prior mode after identity and neutral-state checks, as requested by
 the owner. The UI shows press/release/repeat and simultaneous
 state. Its searchable keyboard editor offers named Windows actions, direct keys,
@@ -30,9 +31,11 @@ Windows MIDI short messages, and typed OSC/UDP messages. The same complete assig
 builder is used whether the selected source is a keyboard key, G13 control, or MIDI
 note/pad/CC direction/program change. Assignments can run once
 on press or release, remain owned until release, or repeat while held. The milestone witness still uses
-the deliberately harmless F24 mapping. The 2026-09-21 Debug solution build passes with zero
-warnings or errors; 925 current automated tests pass
-(Core 151, Windows 279, App 392, Input Broker 16, G13 HIL tool 25, Output Witness 62). Exact package and
+the deliberately harmless F24 mapping. The 2026-09-27 local Release solution build passes with zero
+warnings or errors; 958 current automated tests pass
+(Core 151, Windows 279, App 425, Input Broker 16, G13 HIL tool 25, Output Witness 62). The
+[release-hardening review](docs/RELEASE_HARDENING_2026-09-27.md) records the latest
+shutdown, recovery and save-reliability fixes. Exact package and
 physical evidence boundaries are in [testing](docs/TESTING.md). The attended
 [first-milestone operator run](docs/FIRST_MILESTONE_OPERATOR_RUN.md) defines the
 finite Targus witness; its

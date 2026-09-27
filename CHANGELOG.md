@@ -4,6 +4,21 @@ Notable changes to Tappy are documented here.
 
 ## Unreleased
 
+### Fixed — local release hardening, September 27
+
+- Stop outputs before exit persistence; remove the pending-zoom dispatcher deadlock
+  on Windows shutdown and preserve recovery markers after failed saves/cleanup.
+- Offer a default-safe cancel/retry choice when normal exit cannot save all edits
+  or confirm output release. One failing tab no longer skips the remaining tabs.
+- Require deliberate controller confirmation after an unclean session or recovered
+  profile while retaining assignments and healthy reconnect behavior.
+- Report manual profile/animation save failures without crashing the editor;
+  preserve the good animation backup and refuse destructive saves when neither
+  existing copy is readable. Validate malformed window settings before restoring.
+- Correct stale Fire OLED diagnostic claims and add an explicit CI formatting gate.
+  See [the review](docs/RELEASE_HARDENING_2026-09-27.md) for 958 passing tests and
+  the unchanged hardware, signing and certification boundaries.
+
 ### Added
 
 - A local-only, self-contained keypad verification kit with a hash-checking unarmed

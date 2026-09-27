@@ -1726,3 +1726,27 @@ No TESTBED access, SSH transfer, hardware capture, input injection, driver actio
 GitHub push, website deployment or Tippy change is authorized by this local work.
 Actual physical results remain pending. See `HARDWARE_EVIDENCE_INDEX.md` and
 `KEYPAD_VERIFICATION_QUICK_START.md`.
+
+## D-043 — Local release-hardening instead of feature expansion
+
+**Status:** Owner requested fixes, 2026-09-27; local work only.
+
+**Decision:** Address release-quality behavior before adding more features. Output
+cleanup precedes persistence on both exit paths; a failed save or unconfirmed
+release cannot clear the recovery marker. Normal exit offers a default-No discard
+choice, and each tab's stop/save/disposal is attempted even if another fails.
+Unclean startup and last-known-good profile recovery require new deliberate
+identification, without discarding assignments or changing healthy reconnect and
+sleep behavior. Animation recovery must never replace a good backup with corrupt
+data; unreadable originals remain protected. Bad cosmetic settings must not block
+startup. UI claims must acknowledge existing evidence without claiming certification.
+
+**Verification:** Zero-warning/error Release build; 958 .NET tests; 7 packaging
+and 12 unarmed kit checks; both zero-input portable readiness audits; formatting.
+The artifact truthfully identifies an uncommitted worktree, not a clean-checkout
+or hosted-CI pass. The unchanged September 22 kit predates these application fixes.
+A new attended candidate must be frozen separately before testing the new behavior.
+
+No TESTBED/SSH, hardware capture, real input injection, driver action, publication,
+commit or Tippy change forms part of this pass. See
+`RELEASE_HARDENING_2026-09-27.md` for findings, retained evidence and remaining gates.

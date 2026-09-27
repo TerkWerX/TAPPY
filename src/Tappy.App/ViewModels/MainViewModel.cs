@@ -1184,8 +1184,19 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
 
     public async Task SaveProfileAsync(CancellationToken cancellationToken = default)
     {
-        var result = await _runtime.SaveProfileAsync(cancellationToken).ConfigureAwait(true);
-        MappingStatus = result.Message;
+        try
+        {
+            var result = await _runtime.SaveProfileAsync(cancellationToken).ConfigureAwait(true);
+            MappingStatus = result.Message;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            MappingStatus = "Save canceled. Changes remain in this session; retry Save profile before exiting.";
+        }
+        catch (Exception exception)
+        {
+            MappingStatus = $"Profile not saved. Changes remain in this session; retry before exiting. {exception.Message}";
+        }
     }
 
     public RuntimeOperation AssignKeyboardMapping(

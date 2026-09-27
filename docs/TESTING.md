@@ -4,7 +4,27 @@ This record separates deterministic software evidence from packaged-artifact and
 physical-hardware evidence. Passing automated tests does not certify a controller,
 prove 6KRO/NKRO behavior, or establish physical latency.
 
-## 2026-09-22 clean local checkpoint
+## 2026-09-27 local release-hardening check
+
+The current uncommitted source passes a zero-warning, zero-error Release build and
+**958 .NET tests** (Core 151, Windows 279, App 425, Input Broker 16, G13 HIL 25,
+Output Witness 62), with none failed or skipped. The 33 added cases cover shutdown
+ordering/deadlock prevention, save/recovery failures, independent tab cleanup,
+malformed settings and truthful OLED diagnostic copy. Seven package-provenance
+checks and twelve unarmed kit checks pass separately.
+
+Both the actual published app and fresh ZIP extraction pass all four readiness
+checks with zero injected input. Formatting verification and `git diff --check`
+pass. The unsigned package is retained in
+`artifacts/release-hardening-20260927/package-verified/`; `source.dirty: true` truthfully
+identifies a worktree audit, not a new clean-checkout or GitHub CI result.
+See [the hardening review](RELEASE_HARDENING_2026-09-27.md) for fixes and limits.
+
+No new physical-controller evidence was collected. The frozen September 22 kit
+below is unchanged and predates these fixes; a future attended run of the new
+behavior needs its own reviewed candidate and evidence identity.
+
+## 2026-09-22 clean local checkpoint (historical candidate)
 
 Candidate `a681a640411f142eca0ede981d5163b492caf151` passed from a fresh detached
 local checkout: locked restore, Release build with zero warnings/errors, all

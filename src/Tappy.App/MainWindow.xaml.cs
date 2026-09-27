@@ -13,6 +13,10 @@ public partial class MainWindow : Window
 {
     internal const string BackgroundNotificationMessage =
         "Tappy is still running in the notification area. Use Show Tappy, Emergency stop, or Exit Tappy at any time.";
+    internal const string OledDiagnosticMessage =
+        "Send a fixed border-and-corner diagnostic pattern to this confirmed Akai Fire? " +
+        "This temporarily replaces the display content; a running OLED content mode may redraw it. " +
+        "The display protocol has attended hardware spot checks, not a complete device certification.";
 
     private MainViewModel _viewModel;
     private readonly ControllerWorkspace? _workspace;
@@ -103,20 +107,22 @@ public partial class MainWindow : Window
     private Runtime.RuntimeOperation StopAll(string reason) =>
         _workspace?.EmergencyStop(reason) ?? _viewModel.EmergencyStop(reason);
 
-    // The debounced zoom save (see the constructor) only pushes the latest zoom
-    // into the runtime's saved layout when its timer fires. On a normal exit that
-    // timer is stopped first, so without this, a zoom change made just before
-    // exiting would never reach the profile save that follows.
-    private async Task FlushPendingZoomSaveAsync()
+    private void StopBackgroundWork()
     {
-        var target = _pendingZoomSaveTarget;
+        _reconnectTimer.Stop();
+        _zoomPersistTimer.Stop();
+        _animationTimer.Stop();
+        _oledContentTimer.Stop();
+        // Zoom/Fit/Fill already synchronize the layout into the runtime before
+        // starting the debounce timer. The context-free profile save includes
+        // that state. Never wait for SaveControllerLayoutAsync here: its UI
+        // continuation deadlocks Windows' synchronous session-ending callback.
         _pendingZoomSaveTarget = null;
-        if (target is null) { return; }
-        try { await target.SaveControllerLayoutAsync().ConfigureAwait(true); }
-        catch { /* The regular profile save that follows still covers everything else. */ }
     }
 
-    private void FlushPendingZoomSave() => FlushPendingZoomSaveAsync().GetAwaiter().GetResult();
+    private async Task<bool> SaveProfilesForShutdownAsync() => _workspace is null
+        ? (await _viewModel.SaveProfileForShutdownAsync().ConfigureAwait(false)).Succeeded
+        : await _workspace.SaveAsync().ConfigureAwait(false);
 
     private void ProtectTypingKeyboard_OnClick(object sender, RoutedEventArgs e)
     {
@@ -138,27 +144,21 @@ public partial class MainWindow : Window
 
     public void PrepareForSystemShutdown()
     {
-        _reconnectTimer.Stop();
-        _zoomPersistTimer.Stop();
-        _animationTimer.Stop();
-        _oledContentTimer.Stop();
-        _workspace?.AnimationPlayer.Stop();
-        FlushPendingZoomSave();
-        var cleanup = StopAll("Windows session ending");
+        StopBackgroundWork();
         try
         {
-            var saved = _workspace is null
-                ? _viewModel.SaveProfileForShutdownAsync().GetAwaiter().GetResult().Succeeded
-                : _workspace.SaveAsync().GetAwaiter().GetResult();
-            _placement.Save(this);
+            var result = ShutdownPreparation.RunAsync(
+                () => StopAll("Windows session ending"), SaveProfilesForShutdownAsync,
+                () => _placement.Save(this), () => _animationWindow?.PersistLibrary() ?? true).GetAwaiter().GetResult();
             _sessionMarker.TryComplete(
-                saved && cleanup.Succeeded && (_workspace?.IsOutputStateConfirmedSafe ?? _viewModel.IsOutputStateConfirmedSafe));
+                result.CanCompleteCleanly && (_workspace?.IsOutputStateConfirmedSafe ?? _viewModel.IsOutputStateConfirmedSafe));
         }
         catch
         {
             // Keep the recovery marker when shutdown persistence was incomplete.
         }
 
+        _animationWindow?.PrepareForApplicationClose();
         _allowClose = true;
     }
 
@@ -169,39 +169,70 @@ public partial class MainWindow : Window
             return;
         }
 
+        var close = false;
         try
         {
-            _reconnectTimer.Stop();
-            _zoomPersistTimer.Stop();
-            _animationTimer.Stop();
-            _oledContentTimer.Stop();
-            await FlushPendingZoomSaveAsync().ConfigureAwait(true);
-            var cleanup = StopAll("application exit");
+            StopBackgroundWork();
+            var result = await ShutdownPreparation.RunAsync(
+                () => StopAll("application exit"), SaveProfilesForShutdownAsync,
+                () => _placement.Save(this), () => _animationWindow?.PersistLibrary() ?? true).ConfigureAwait(true);
+            var outputSafe = result.OutputsReleased && (_workspace?.IsOutputStateConfirmedSafe ?? _viewModel.IsOutputStateConfirmedSafe);
+            if (!result.PersistenceSucceeded || !outputSafe)
+            {
+                ShowFromTray();
+                var warning = !result.PersistenceSucceeded
+                    ? "Tappy could not save all profile, animation or window changes. Your latest edits may be lost if you exit. " +
+                      "Choose No to keep Tappy open and retry after checking free space, folder access and recovery warnings. "
+                    : string.Empty;
+                warning += outputSafe ? "Output is disarmed. " :
+                    "Tappy could not confirm that every held output was released. Check the target application and use Emergency stop again before continuing. ";
+                if (MessageBox.Show(this,
+                    warning + "Exit anyway?",
+                    "Tappy — exit needs attention", MessageBoxButton.YesNo, MessageBoxImage.Warning,
+                    MessageBoxResult.No) != MessageBoxResult.Yes)
+                {
+                    _viewModel.ReportStatus("Exit canceled. Resolve the save or output-release warning before exiting.");
+                    return;
+                }
+            }
+
+            close = true;
+            _animationWindow?.PrepareForApplicationClose();
+            _animationWindow?.Close();
+            var disposed = false;
             try
             {
-                if (_workspace is null) { await _viewModel.SaveProfileAsync().ConfigureAwait(true); }
-                else { await _workspace.SaveAsync().ConfigureAwait(true); }
+                if (_workspace is null) { await _viewModel.DisposeAsync().ConfigureAwait(true); }
+                else { await _workspace.DisposeAsync().ConfigureAwait(true); }
+                disposed = true;
             }
             catch
             {
-                // Output safety and shutdown do not depend on a successful save.
+                // Preserve recovery state if any resource could not be closed.
             }
 
-            if (_workspace is null) { await _viewModel.DisposeAsync().ConfigureAwait(true); }
-            else { await _workspace.DisposeAsync().ConfigureAwait(true); }
-            _placement.Save(this);
             _sessionMarker.TryComplete(
-                cleanup.Succeeded && (_workspace?.IsOutputStateConfirmedSafe ?? _viewModel.IsOutputStateConfirmedSafe));
+                result.CanCompleteCleanly && disposed && (_workspace?.IsOutputStateConfirmedSafe ?? _viewModel.IsOutputStateConfirmedSafe));
         }
         finally
         {
-            _hotkey.Dispose();
-            _theme.Dispose();
-            _tray?.Dispose();
-            _tray = null;
-            _allowClose = true;
-            Close();
-            System.Windows.Application.Current.Shutdown();
+            if (close)
+            {
+                _hotkey.Dispose();
+                _theme.Dispose();
+                _tray?.Dispose();
+                _tray = null;
+                _allowClose = true;
+                Close();
+                System.Windows.Application.Current.Shutdown();
+            }
+            else
+            {
+                Interlocked.Exchange(ref _exitStarted, 0);
+                _reconnectTimer.Start();
+                _animationTimer.Start();
+                _oledContentTimer.Start();
+            }
         }
     }
 
@@ -607,10 +638,11 @@ public partial class MainWindow : Window
         if (!_viewModel.HasOledDisplay) { return; }
         if (MessageBox.Show(
                 this,
-                "This sends Tappy's first-ever write to the Fire's OLED display. The documented format is implemented and covered by tests, but has not been tried on real hardware before, and out-of-range SysEx values are reported to be able to destabilize the device. Continue?",
-                "OLED test (experimental)",
+                OledDiagnosticMessage,
+                "OLED diagnostic",
                 MessageBoxButton.YesNo,
-                MessageBoxImage.Warning) != MessageBoxResult.Yes)
+                MessageBoxImage.Question,
+                MessageBoxResult.No) != MessageBoxResult.Yes)
         {
             return;
         }

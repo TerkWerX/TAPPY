@@ -464,7 +464,7 @@
                             <Button Content="Animations…" Click="OpenLedAnimations_OnClick"
                                     Visibility="{Binding HasAnimatableLighting, Converter={StaticResource BooleanToVisibilityConverter}}"
                                     ToolTip="Open the LED animation library for this confirmed controller." />
-                            <Button Content="OLED test (experimental)…" Click="SendOledTestPattern_OnClick"
+                            <Button Content="OLED diagnostic…" Click="SendOledTestPattern_OnClick"
                                     Visibility="{Binding HasOledDisplay, Converter={StaticResource BooleanToVisibilityConverter}}"
                                     ToolTip="Send a fixed border-and-corner test pattern to this confirmed Fire's OLED display." />
                             <Button Content="OLED test — all Fires…" Click="SendOledTestPatternToAllFires_OnClick"

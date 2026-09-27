@@ -36,6 +36,7 @@ public sealed partial class DeviceAwareControllerRuntime : IControllerRuntime
     private readonly WinMmMidiInputProvider? _midiProvider;
     private readonly IWindowsLifecycleSignalSource? _applicationLifecycleSource;
     private readonly AtomicProfileStore _profileStore;
+    private readonly bool _allowStartupRestore;
     private readonly MappingEngine _engine;
     private readonly IControllerActionOutput _actionOutput;
     private readonly WinMmMidiOutput? _controllerLedOutput;
@@ -114,9 +115,10 @@ public sealed partial class DeviceAwareControllerRuntime : IControllerRuntime
 
     public DeviceAwareControllerRuntime(
         string? dataRoot = null,
-        IWindowsLifecycleSignalSource? applicationLifecycleSource = null)
+        IWindowsLifecycleSignalSource? applicationLifecycleSource = null,
+        bool allowStartupRestore = true)
         : this(CreateProductionProviders(), CreateProductionOutputs(),
-            new AtomicProfileStore(dataRoot), applicationLifecycleSource)
+            new AtomicProfileStore(dataRoot), applicationLifecycleSource, allowStartupRestore)
     {
     }
 
@@ -124,7 +126,8 @@ public sealed partial class DeviceAwareControllerRuntime : IControllerRuntime
         ProductionProviders providers,
         ProductionOutputs outputs,
         AtomicProfileStore profileStore,
-        IWindowsLifecycleSignalSource? applicationLifecycleSource)
+        IWindowsLifecycleSignalSource? applicationLifecycleSource,
+        bool allowStartupRestore)
         : this(
             providers.Keyboard,
             providers.LogitechG13,
@@ -135,7 +138,8 @@ public sealed partial class DeviceAwareControllerRuntime : IControllerRuntime
             midiInputProvider: providers.Midi,
             controllerLedOutput: outputs.ControllerLeds,
             logitechG13LightingOutput: outputs.LogitechG13Lighting,
-            tartarusIndicatorOutput: new NativeRazerTartarusIndicatorOutput())
+            tartarusIndicatorOutput: new NativeRazerTartarusIndicatorOutput(),
+            allowStartupRestore: allowStartupRestore)
     {
     }
 
@@ -150,7 +154,8 @@ public sealed partial class DeviceAwareControllerRuntime : IControllerRuntime
         WinMmMidiInputProvider? midiInputProvider = null,
         WinMmMidiOutput? controllerLedOutput = null,
         ILogitechG13LightingOutput? logitechG13LightingOutput = null,
-        IRazerTartarusIndicatorOutput? tartarusIndicatorOutput = null)
+        IRazerTartarusIndicatorOutput? tartarusIndicatorOutput = null,
+        bool allowStartupRestore = true)
         : this(
             provider,
             null,
@@ -163,7 +168,8 @@ public sealed partial class DeviceAwareControllerRuntime : IControllerRuntime
             midiInputProvider,
             controllerLedOutput,
             logitechG13LightingOutput,
-            tartarusIndicatorOutput)
+            tartarusIndicatorOutput,
+            allowStartupRestore)
     {
     }
 
@@ -179,12 +185,14 @@ public sealed partial class DeviceAwareControllerRuntime : IControllerRuntime
         WinMmMidiInputProvider? midiInputProvider = null,
         WinMmMidiOutput? controllerLedOutput = null,
         ILogitechG13LightingOutput? logitechG13LightingOutput = null,
-        IRazerTartarusIndicatorOutput? tartarusIndicatorOutput = null)
+        IRazerTartarusIndicatorOutput? tartarusIndicatorOutput = null,
+        bool allowStartupRestore = true)
     {
         _keyboardProvider = keyboardProvider ?? throw new ArgumentNullException(nameof(keyboardProvider));
         _logitechG13Provider = logitechG13Provider;
         _midiProvider = midiInputProvider;
         _profileStore = profileStore ?? throw new ArgumentNullException(nameof(profileStore));
+        _allowStartupRestore = allowStartupRestore;
         _actionOutput = actionOutput ?? NullControllerActionOutput.Instance;
         _controllerLedOutput = controllerLedOutput;
         _logitechG13LightingOutput = logitechG13LightingOutput;
@@ -339,14 +347,20 @@ public sealed partial class DeviceAwareControllerRuntime : IControllerRuntime
 
         TappyProfile profile;
         string loadStatus;
+        var restoreSavedIdentity = false;
         try
         {
             var recovered = await _profileStore.LoadWithRecoveryAsync(
                 DefaultProfileId, cancellationToken).ConfigureAwait(false);
             profile = recovered.Snapshot.ToEditableProfile();
+            restoreSavedIdentity = _allowStartupRestore && recovered.RecoveryState == ProfileRecoveryState.Primary;
             loadStatus = recovered.RecoveryState == ProfileRecoveryState.Primary
                 ? "Saved profile loaded. Choose and physically identify its controller to arm it."
-                : "The last-known-good profile was loaded. Review it before normal output.";
+                : "The last-known-good profile was loaded. Identify and confirm its controller before normal output.";
+            if (!_allowStartupRestore)
+            {
+                loadStatus = "Recovery mode: saved assignments are retained, but automatic controller restoration is disabled for this launch. Identify and confirm the intended controller again.";
+            }
         }
         catch (FileNotFoundException)
         {
@@ -361,7 +375,7 @@ public sealed partial class DeviceAwareControllerRuntime : IControllerRuntime
             _engine.SetProfile(profile.CreateSnapshot());
             // Non-null only when Normalize() already confirmed a matching saved
             // controller exists; resolved against live devices in RefreshDevices().
-            _startupRestorePersistentId = profile.RememberedReconnectPersistentId;
+            _startupRestorePersistentId = restoreSavedIdentity ? profile.RememberedReconnectPersistentId : null;
         }
 
         // Profile/recovery work is intentionally complete before native listening.

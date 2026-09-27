@@ -37,6 +37,7 @@ public sealed partial class ControllerWorkspace : IAsyncDisposable
     private readonly string? _typingSettingsPath;
     private TypingKeyboardSettings _typingKeyboard = new(null, null);
     private bool _typingSettingsUnreadable;
+    private bool _outputCleanupNeedsAttention;
     public ObservableCollection<ControllerTab> Tabs { get; } = [];
     // Hidden sessions stay alive for identity-safe reconnect, cleanup and saving.
     // Never reuse their slot/profile for a newly added controller.
@@ -81,7 +82,7 @@ public sealed partial class ControllerWorkspace : IAsyncDisposable
         vm.TypingKeyboardStatus = TypingKeyboardStatus;
         var tab = new ControllerTab(Tabs.Count + 1, runtime, vm);
         vm.NormalOutputGuard = () =>
-            Tabs.Any(other => !other.Runtime.IsOutputStateConfirmedSafe)
+            !IsOutputStateConfirmedSafe
                 ? "An output release could not be verified in another tab. Restart Tappy before enabling output."
                 : Tabs.Any(other => other.Runtime.IsIdentificationCaptureActive)
                     ? "Finish or stop device identification before enabling output in any tab."
@@ -161,7 +162,7 @@ public sealed partial class ControllerWorkspace : IAsyncDisposable
         return tab;
     }
 
-    public bool IsOutputStateConfirmedSafe => Tabs.All(tab => tab.ViewModel.IsOutputStateConfirmedSafe);
+    public bool IsOutputStateConfirmedSafe => !_outputCleanupNeedsAttention && Tabs.All(tab => tab.ViewModel.IsOutputStateConfirmedSafe);
     private string TypingKeyboardStatus => _typingSettingsUnreadable
         ? "Typing protection needs attention — keyboard controllers blocked"
         : _typingKeyboard.PersistentId is null ? "Typing keyboard: not set"
@@ -218,22 +219,52 @@ public sealed partial class ControllerWorkspace : IAsyncDisposable
     public RuntimeOperation EmergencyStop(string reason)
     {
         var succeeded = true;
-        foreach (var tab in Tabs) { succeeded &= tab.ViewModel.EmergencyStop(reason).Succeeded; }
+        foreach (var tab in Tabs)
+        {
+            try { succeeded &= tab.ViewModel.EmergencyStop(reason).Succeeded; }
+            catch { succeeded = false; }
+        }
+        // Held-key release takes priority over LED traffic.
+        try { AnimationPlayer.Stop(); }
+        catch { succeeded = false; }
+        _outputCleanupNeedsAttention |= !succeeded;
+        if (!succeeded)
+        {
+            foreach (var tab in Tabs)
+            {
+                tab.ViewModel.ReportPersistentStatusWarning(
+                    "Needs attention: output cleanup failed in a device tab. A released state cannot be confirmed; restart Tappy before enabling output.");
+            }
+        }
         return succeeded ? RuntimeOperation.Ok("All device tabs stopped.") : RuntimeOperation.Failed("A device tab could not confirm output release.");
     }
     public async Task<bool> SaveAsync()
     {
         var succeeded = true;
         foreach (var tab in Tabs)
-        { succeeded &= (await tab.ViewModel.SaveProfileForShutdownAsync().ConfigureAwait(false)).Succeeded; }
+        {
+            try { succeeded &= (await tab.ViewModel.SaveProfileForShutdownAsync().ConfigureAwait(false)).Succeeded; }
+            catch { succeeded = false; }
+        }
         return succeeded;
     }
     public async ValueTask DisposeAsync()
     {
         BankControlsPaused = true;
-        AnimationPlayer.Stop();
+        var errors = new List<Exception>();
+        try { AnimationPlayer.Stop(); }
+        catch (Exception exception) { errors.Add(exception); }
         foreach (var tab in Tabs) { RemoveBankRouting(tab.Runtime); }
-        foreach (var tab in Tabs) { await tab.ViewModel.DisposeAsync().ConfigureAwait(false); }
-        if (_resources is not null) { await _resources.DisposeAsync().ConfigureAwait(false); }
+        foreach (var tab in Tabs)
+        {
+            try { await tab.ViewModel.DisposeAsync().ConfigureAwait(false); }
+            catch (Exception exception) { errors.Add(exception); }
+        }
+        if (_resources is not null)
+        {
+            try { await _resources.DisposeAsync().ConfigureAwait(false); }
+            catch (Exception exception) { errors.Add(exception); }
+        }
+        if (errors.Count > 0) { throw new AggregateException("Tappy could not close every device resource.", errors); }
     }
 }

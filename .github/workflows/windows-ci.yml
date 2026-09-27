@@ -46,7 +46,11 @@ jobs:
           ./tools/Build-Portable.ps1
           -OutputDirectory "${{ github.workspace }}/artifacts/packages"
 
-      - name: Verify the build left tracked source unchanged
+      - name: Check source formatting
+        shell: pwsh
+        run: dotnet format Tappy.slnx --verify-no-changes --no-restore
+
+      - name: Verify the build and formatting checks left tracked source unchanged
         shell: pwsh
         run: |
           $trackedChanges = git status --porcelain --untracked-files=no
