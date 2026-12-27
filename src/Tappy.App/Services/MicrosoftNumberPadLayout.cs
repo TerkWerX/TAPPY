@@ -55,6 +55,9 @@ internal static class MicrosoftNumberPadLayout
             result.Rows.Add(Row(result.Rows.Count, extra));
         }
         result.SnapToGrid = saved.SnapToGrid;
+        result.IsLayoutLocked = saved.IsLayoutLocked;
+        result.Zoom = saved.Zoom;
+        result.PhotoPaneWidth = saved.PhotoPaneWidth;
         if (!legacy) { result.GridColumns = saved.GridColumns; result.GridRows = saved.GridRows; }
         result.Orientation = saved.Orientation;
         return result;

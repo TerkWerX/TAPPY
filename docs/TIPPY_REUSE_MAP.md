@@ -59,9 +59,8 @@ a blind global text replacement.
 - `InfinityReportDecoder`, `GenericThreeSwitchDecoder`, and Infinity/AltoEdge protocol
   assumptions.
 - `PedalHidService` as the primary runtime input source. Tappy now explicitly
-  composes its Raw Input keyboard and model-specific Logitech G13 providers; a
-  general learned-HID/MIDI/joystick coordinator and composite identity model remain
-  future work.
+  composes its Raw Input keyboard, model-specific Logitech G13 and WinMM MIDI
+  providers; a general learned-HID/joystick coordinator remains future work.
 - Hard-coded left/center/right or three-switch visual geometry.
 - Pedal-specific filenames, product copy, compatibility claims, support URLs, data
   paths, profile extensions, mutexes, installer GUIDs, registry keys, icon IDs, and
@@ -102,7 +101,9 @@ a blind global text replacement.
 12. **Separate publication scopes.** The owner authorized Tappy source,
     documentation, and CI in the public repository. That does not authorize a
     packaged release, signing, website upload, production sync, or a public software
-    license. The owner separately approved the three supplied Tappy brand images for
+    license. The September 21 website sync and selected newer controller images
+    received separate approval (D-040), not perpetual publication permission.
+    The owner separately approved the three supplied Tappy brand images for
     in-app use on 2026-09-03; that approval does not extend to Tippy mascot assets.
 
 ## New keyboard-specific failure modes to prevent

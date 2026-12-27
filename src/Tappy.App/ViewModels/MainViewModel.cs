@@ -258,7 +258,7 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
     public bool SnapLayoutToGrid
     {
         get => _snapLayoutToGrid;
-        set => Set(ref _snapLayoutToGrid, value);
+        set { if (Set(ref _snapLayoutToGrid, value)) { SyncLayoutPreferences(); } }
     }
 
     // Per-controller, like Zoom/SnapLayoutToGrid above — once a layout is
@@ -267,7 +267,20 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
     public bool IsLayoutLocked
     {
         get => _isLayoutLocked;
-        set => Set(ref _isLayoutLocked, value);
+        set { if (Set(ref _isLayoutLocked, value)) { SyncLayoutPreferences(); } }
+    }
+
+    private void SyncLayoutPreferences()
+    {
+        if (_runtime.GetControllerLayout() is { } current)
+        {
+            var result = _runtime.UpdateControllerLayout(current with
+            {
+                SnapToGrid = SnapLayoutToGrid,
+                IsLayoutLocked = IsLayoutLocked
+            });
+            if (!result.Succeeded) { MappingStatus = result.Message; }
+        }
     }
 
     public double LayoutSurfaceWidth
@@ -285,7 +298,10 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
     public ControllerChoice? SelectedDevice
     {
         get => _selectedDevice;
-        set => Set(ref _selectedDevice, value);
+        set
+        {
+            if (Set(ref _selectedDevice, value)) { Raise(nameof(CanConfirmController)); }
+        }
     }
 
     public string SelectedOutputKey
@@ -336,7 +352,7 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
 
     public bool CanConfirmController
     {
-        get => _canConfirmController;
+        get => _canConfirmController && SelectionMatchesCandidate();
         private set => Set(ref _canConfirmController, value);
     }
 
@@ -379,6 +395,7 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
         private set => Set(ref _activeLayerName, value);
     }
 
+    internal string? SelectedControlId => _selectedControl?.ControlId;
     public string SelectedControlLabel => _selectedControl?.Label ?? "None";
     public bool CanAssignSelectedControl => _selectedControl is { CanAssign: true } &&
         _selectedControl.ControlId != TargusKeypadLayout.TripleZeroReference;
@@ -497,16 +514,28 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
         }
     }
 
+    private bool SelectionMatchesCandidate() =>
+        _runtime.ReservedDevice is not { } candidate ||
+        (SelectedDevice is { } selected && selected.SessionId == candidate.SessionId &&
+         selected.ProviderId == candidate.ProviderId && selected.PersistentId == candidate.PersistentId);
+
+    internal Action<ControllerChoice>? ManuallyConfirmed { get; set; }
+
     public void ConfirmController()
     {
+        if (!SelectionMatchesCandidate())
+        {
+            IdentificationStatus = "Identify the selected controller before confirming it.";
+            return;
+        }
         ClearControls();
         var result = _runtime.ConfirmController();
         IdentificationStatus = result.Message;
         SynchronizeRuntimeModes();
         SynchronizeRuntimeActivation();
-        if (!result.Succeeded)
+        if (result.Succeeded && _runtime.ReservedDevice is { } confirmed)
         {
-            return;
+            ManuallyConfirmed?.Invoke(confirmed);
         }
     }
 
@@ -558,7 +587,7 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
         }
 
         Raise(nameof(SelectedAnalogCalibrationText));
-        await SaveControllerLayoutAsync(cancellationToken).ConfigureAwait(true);
+        if (!await SaveControllerLayoutAsync(cancellationToken).ConfigureAwait(true)) { return; }
         MappingStatus = "Restored the standard 0 → 127 motion range and saved it for this controller.";
     }
 
@@ -577,7 +606,7 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
         }
 
         Raise(nameof(SelectedEncoderCalibrationText));
-        await SaveControllerLayoutAsync(cancellationToken).ConfigureAwait(true);
+        if (!await SaveControllerLayoutAsync(cancellationToken).ConfigureAwait(true)) { return; }
         MappingStatus = $"Saved rotary response at {_selectedControl!.EncoderDegreesPerStep:0.##}° per input event.";
     }
 
@@ -597,7 +626,7 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
         }
 
         Raise(nameof(SelectedEncoderCalibrationText));
-        await SaveControllerLayoutAsync(cancellationToken).ConfigureAwait(true);
+        if (!await SaveControllerLayoutAsync(cancellationToken).ConfigureAwait(true)) { return; }
         MappingStatus = $"Saved the rotary encoder's {(reversed ? "reversed" : "normal")} visual direction.";
     }
 
@@ -817,7 +846,7 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
                 ApplyTileColor(tile, SelectedTileColor.Key);
             }
 
-            await SaveControllerLayoutAsync(cancellationToken).ConfigureAwait(true);
+            if (!await SaveControllerLayoutAsync(cancellationToken).ConfigureAwait(true)) { return; }
             MappingStatus = $"Applied {SelectedTileColor.Label} to the complete G13 preview and saved it. The physical G13 has one shared RGB zone; use Sync G13 lighting to send it.";
             return;
         }
@@ -846,7 +875,7 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
             ApplyTileColor(tile, SelectedTileColor.Key);
         }
 
-        await SaveControllerLayoutAsync(cancellationToken).ConfigureAwait(true);
+        if (!await SaveControllerLayoutAsync(cancellationToken).ConfigureAwait(true)) { return; }
         var skipped = Math.Max(0, selectedTargets.Length - targets.Length);
         MappingStatus = $"Applied {SelectedTileColor.Label} to {targets.Length} color-addressable square{(targets.Length == 1 ? string.Empty : "s")} and saved the controller layout." +
                         (skipped > 0 ? $" Kept {skipped} non-addressable control{(skipped == 1 ? string.Empty : "s")} unchanged." : string.Empty);
@@ -896,7 +925,7 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
             EnsureLayoutSurface(tile.X + tile.TileWidth + 10, tile.Y + tile.TileHeight + 10);
         }
 
-        await SaveControllerLayoutAsync(cancellationToken).ConfigureAwait(true);
+        if (!await SaveControllerLayoutAsync(cancellationToken).ConfigureAwait(true)) { return; }
         var skipped = Math.Max(0, selectedTargets.Length - targets.Length);
         MappingStatus = $"Resized {targets.Length} square{(targets.Length == 1 ? string.Empty : "s")} to {clampedWidth:0}×{clampedHeight:0} and saved the controller layout." +
                         (skipped > 0 ? $" Kept {skipped} encoder ring part{(skipped == 1 ? string.Empty : "s")} unchanged." : string.Empty);
@@ -1009,7 +1038,7 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
         }
 
         RecalculateLayoutSurface();
-        await SaveControllerLayoutAsync(cancellationToken).ConfigureAwait(true);
+        if (!await SaveControllerLayoutAsync(cancellationToken).ConfigureAwait(true)) { return; }
     }
 
     // Pushes the viewmodel's current layout state (tile placements, Zoom,
@@ -1068,19 +1097,19 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
     // ApplyControllerLayoutToRuntime for why this cannot wait.
     public void SyncLayoutPresentationToRuntime() => ApplyControllerLayoutToRuntime();
 
-    public async Task SaveControllerLayoutAsync(CancellationToken cancellationToken = default)
+    public async Task<bool> SaveControllerLayoutAsync(CancellationToken cancellationToken = default)
     {
         var result = ApplyControllerLayoutToRuntime();
         if (result is null)
         {
             MappingStatus = "Confirm a controller before saving its layout.";
-            return;
+            return false;
         }
 
         if (!result.Succeeded)
         {
             MappingStatus = result.Message;
-            return;
+            return false;
         }
 
         try
@@ -1089,10 +1118,12 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
             MappingStatus = saved.Succeeded
                 ? "Freeform square positions and sizes saved for this controller."
                 : saved.Message;
+            return saved.Succeeded;
         }
         catch (Exception exception)
         {
             MappingStatus = $"The layout changed for this session, but could not be saved: {exception.Message}";
+            return false;
         }
     }
 
@@ -1184,8 +1215,19 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
 
     public async Task SaveProfileAsync(CancellationToken cancellationToken = default)
     {
-        var result = await _runtime.SaveProfileAsync(cancellationToken).ConfigureAwait(true);
-        MappingStatus = result.Message;
+        try
+        {
+            var result = await _runtime.SaveProfileAsync(cancellationToken).ConfigureAwait(true);
+            MappingStatus = result.Message;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            MappingStatus = "Save canceled. Changes remain in this session; retry Save profile before exiting.";
+        }
+        catch (Exception exception)
+        {
+            MappingStatus = $"Profile not saved. Changes remain in this session; retry before exiting. {exception.Message}";
+        }
     }
 
     public RuntimeOperation AssignKeyboardMapping(
@@ -1540,10 +1582,10 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
 
         LayoutColumns = workspace.GridColumns;
         LayoutRows = workspace.GridRows;
-        SnapLayoutToGrid = workspace.SnapToGrid;
+        Set(ref _snapLayoutToGrid, workspace.SnapToGrid, nameof(SnapLayoutToGrid));
         Zoom = workspace.Zoom;
         PhotoPaneWidth = workspace.PhotoPaneWidth;
-        IsLayoutLocked = workspace.IsLayoutLocked;
+        Set(ref _isLayoutLocked, workspace.IsLayoutLocked, nameof(IsLayoutLocked));
         foreach (var placement in workspace.Controls)
         {
             _layoutPlacements[placement.ControlId] = placement;
@@ -1945,7 +1987,7 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
         }
 
         Raise(nameof(SelectedAnalogCalibrationText));
-        await SaveControllerLayoutAsync(cancellationToken).ConfigureAwait(true);
+        if (!await SaveControllerLayoutAsync(cancellationToken).ConfigureAwait(true)) { return; }
         MappingStatus = $"Captured raw value {raw.Value} as the {point.ToString().ToLowerInvariant()} position and saved it for this physical controller.";
     }
 
@@ -2040,5 +2082,22 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
         Minimum,
         Center,
         Maximum
+    }
+
+    internal async Task ChangeAssignmentAsync(bool undo)
+    {
+        if (_runtime is not DeviceAwareControllerRuntime runtime) { return; }
+        var result = undo ? runtime.UndoClear() :
+            BeginSelectedAssignmentEdit() is { } edit ? runtime.ClearAssignment(edit.Target) :
+            RuntimeOperation.Failed("Select a confirmed control to clear.");
+        MappingStatus = result.Message;
+        if (!result.Succeeded) { return; }
+        try
+        {
+            var saved = await runtime.SaveProfileAsync().ConfigureAwait(true);
+            MappingStatus = saved.Succeeded ? result.Message : saved.Message;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
+        { MappingStatus = "Assignment changed for this session only. Retry Save profile before exiting."; }
     }
 }

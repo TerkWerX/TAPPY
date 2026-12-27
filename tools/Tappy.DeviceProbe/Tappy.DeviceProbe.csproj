@@ -4,6 +4,10 @@
     <TargetFramework>net8.0-windows</TargetFramework>
     <RootNamespace>Tappy.DeviceProbe</RootNamespace>
     <AssemblyName>Tappy.DeviceProbe</AssemblyName>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>true</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\Tappy.Windows\Tappy.Windows.csproj" />

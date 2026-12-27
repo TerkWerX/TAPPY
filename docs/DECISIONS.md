@@ -109,6 +109,9 @@ Tappy endpoints. The reserved update endpoint is the Tappy-only GitHub
 milestone. The application, window, and tray icon is generated from the
 owner-approved single-letter tattooed-hand artwork.
 
+The emergency-shortcut choice above is historical; D-045 initially replaced it,
+and D-046 now uses Ctrl+Shift+Backspace. The remaining identity values are unchanged.
+
 ## D-011 — Source publication is authorized; release decisions remain open
 
 **Status:** Partially resolved 2026-09-02.
@@ -1663,3 +1666,188 @@ Pre-sync local and host copies were preserved. Website checks cover its local
 references, PNG dimensions, 36 demo selections, and 12 representative contrast
 pairs (minimum 6.78:1); a narrow-screen hero-background overflow was corrected
 during browser preview. No host-wide settings or sibling websites were changed.
+
+## D-041 — Milestone evidence and package provenance follow-up
+
+**Status:** Local audit, 2026-09-21; no new publication.
+
+**Decision:** Keep the original first-milestone definition intact. Passing CI and
+portable readiness are software/package evidence, not an attended Raw Input
+numpad result. Preserve the real historical G13 input, output and held-unplug
+records without promoting a whole model or silently transplanting them onto a
+new binary. Reconcile old runbook instructions with later owner-approved behavior:
+same-identity remembered recovery, startup/USB reconnect in Rehearsal, revocation
+by Emergency stop/fault, and separate numeric/navigation Targus assignment groups.
+The owner explicitly deferred physical tests while local checks finish.
+
+**Packaging correction:** A recursive scan included an ignored scratch project's
+package lock in a clean-source manifest. Restrict provenance to the solution's
+declared project list and record packaging-script/solution hashes. Seven isolated
+regression checks and the full 925-test portable build pass; the application
+payload is byte-identical to the clean publication checkpoint. The corrected
+manifest truthfully records a dirty local audit worktree. No new app feature,
+driver action, input capture, GitHub push or website deployment is part of this
+follow-up. See `FIRST_MILESTONE_AUDIT.md` for the requirement/evidence matrix.
+
+## D-042 — Carry forward hardware evidence; prepare a local keypad checkpoint
+
+**Status:** Owner approved 2026-09-22; local work only.
+
+**Decision:** Reconcile the G13 output-only reports with their existing attended
+TESTBED notes. Those notes explicitly record successful held-unplug, reconnect
+in Rehearsal and Emergency-stop recovery. Preserve their tested binary and scope;
+do not schedule a repetition merely because the summaries were incomplete.
+
+The remaining first-milestone keyboard-path checks use one representative Targus,
+not every supported controller. Freeze the local documentation/package correction
+in Git, verify it from a fresh checkout, and prepare the same-revision app, witness,
+descriptor probe and instructions. The kit uses the existing witness unchanged;
+the copied solution file is its local evidence-root anchor. The PowerShell launcher
+verifies hashes, stays unarmed by default, requires an attended acknowledgement,
+records interrupted starts and exit codes, and validates the resulting aggregate
+report without inventing device attribution. Original profiles are not overwritten.
+
+The first clean-checkout app audit passed, but locked publishing refused the
+diagnostic tools' undeclared self-contained runtime/single-file dependencies.
+Declare and lock their win-x64 publishing properties in the tool projects rather
+than relaxing locked restore. No diagnostic capture logic or application behavior
+changes. The successful replacement checkpoint is recorded with the local audit.
+
+Fresh-checkout formatting also exposed a line-ending policy mismatch: Git already
+requires LF for C#, while the formatter default requested CRLF around certain
+comments. Set the C# formatter's `end_of_line` to LF in `.editorconfig`, matching
+the existing Git policy. This is a reproducibility correction, not an application
+logic change; the final candidate must pass formatting from its clean checkout.
+
+**Result:** `a681a640411f142eca0ede981d5163b492caf151` passed fresh-checkout Release
+build, all 925 .NET tests, 7 provenance checks, 12 kit checks, formatting and both
+zero-input portable readiness audits. Same-revision self-contained app/tools and
+an unarmed, hash-verified kit are prepared locally. Exact retained evidence and
+the remaining attended boundary are in `LOCAL_CHECKPOINT_2026-09-22.md`.
+
+No TESTBED access, SSH transfer, hardware capture, input injection, driver action,
+GitHub push, website deployment or Tippy change is authorized by this local work.
+Actual physical results remain pending. See `HARDWARE_EVIDENCE_INDEX.md` and
+`KEYPAD_VERIFICATION_QUICK_START.md`.
+
+## D-043 — Local release-hardening instead of feature expansion
+
+**Status:** Owner requested fixes, 2026-09-27; local work only.
+
+**Decision:** Address release-quality behavior before adding more features. Output
+cleanup precedes persistence on both exit paths; a failed save or unconfirmed
+release cannot clear the recovery marker. Normal exit offers a default-No discard
+choice, and each tab's stop/save/disposal is attempted even if another fails.
+Unclean startup and last-known-good profile recovery require new deliberate
+identification, without discarding assignments or changing healthy reconnect and
+sleep behavior. Animation recovery must never replace a good backup with corrupt
+data; unreadable originals remain protected. Bad cosmetic settings must not block
+startup. UI claims must acknowledge existing evidence without claiming certification.
+
+**Verification:** Zero-warning/error Release build; 958 .NET tests; 7 packaging
+and 12 unarmed kit checks; both zero-input portable readiness audits; formatting.
+The artifact truthfully identifies an uncommitted worktree, not a clean-checkout
+or hosted-CI pass. The unchanged September 22 kit predates these application fixes.
+A new attended candidate must be frozen separately before testing the new behavior.
+
+No TESTBED/SSH, hardware capture, real input injection, driver action, publication,
+commit or Tippy change forms part of this pass. See
+`RELEASE_HARDENING_2026-09-27.md` for findings, retained evidence and remaining gates.
+
+## D-044 — Freeze and verify the hardened local candidate
+
+**Status:** Owner approved 2026-09-27; local checkpoint/kit preparation only.
+
+**Decision:** Commit the reviewed D-043 changes, rebuild from a fresh detached
+local clone, and prepare a new same-revision self-contained keypad kit. Preserve
+the old kit and historical G13 evidence. Do not connect to TESTBED, arm capture,
+install a driver or publish anything as part of preparation.
+
+**Result:** Candidate `09f3c95349fed067e886d2f85aa19037d43624f9` passes locked restore,
+zero-warning/error Release build, 958 .NET tests, 7 provenance and 12 kit checks,
+formatting, both zero-input portable readiness audits, and self-contained tool
+publishing/help. Both package and kit manifests record clean source. Four actual
+launcher scenarios without `-Arm` pass without creating physical evidence. A
+documentation-only follow-up records hashes and paths without mutating the frozen
+candidate or kit; see `LOCAL_CHECKPOINT_2026-09-27.md`.
+
+Physical acceptance, signing/distribution and driver/security certification remain
+separate gates. Existing user profiles, Tippy, GitHub and the hosted site are unchanged.
+
+## D-045 — One-handed emergency stop without a function-key layer
+
+**Status:** Owner selected Ctrl+Alt+Esc during attended Targus testing, 2026-09-27.
+
+**Decision:** Replace D-010's Ctrl+Alt+Shift+F12 default with **Ctrl+Alt+Esc**.
+The TESTBED keyboard needs Fn for F12, making the old chord impractical while
+holding a controller key. F12 is also reserved for debuggers by Windows
+([RegisterHotKey documentation](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-registerhotkey)).
+Do not keep it as a fallback. Use one product-identity definition for registration,
+status, tooltip, accessibility and tray shortcut text; keep no-repeat registration
+and runtime failure reporting. A conflict does not disable the mouse/tray escape.
+The all-controller stop/release behavior and protected typing keyboard are unchanged.
+
+Update the current launcher and runbooks, not archived kits or recorded results.
+Preserve the earlier same-revision candidate and its attended Rehearsal, normal
+output and save/reopen evidence at their original scope. Prepare a separately
+frozen matching app/tools/instructions kit for the new shortcut. Registration
+and message-routing tests use fake native registration, hidden WPF windows and
+no real input/output. An attended emergency-stop result on the updated candidate
+is still required; automated checks are not physical acceptance or certification.
+
+## D-046 — Avoid the remote-desktop disconnect shortcut
+
+**Status:** Owner selected Ctrl+Shift+Backspace, 2026-09-27.
+
+**Decision:** Replace D-045's Ctrl+Alt+Esc with **Ctrl+Shift+Backspace**; retain
+neither Esc nor F12 as an alternate. The owner used TESTBED's physical typing
+keyboard, but the session disconnected and focus moved away from the witness.
+Chromium's Windows host implementation explicitly registers Ctrl+Alt+Esc for
+disconnect ([source](https://chromium.googlesource.com/chromium/src/+/2d69088aaa9c1ce161c0faee988c54a7dfc797cc/remoting/host/disconnect_window_win.cc)).
+This explains a direct conflict, not every observed focus transition. Do not
+disable or change the remote-access program's escape route.
+
+The attempted T09 launcher exited 5 with an invalid/nonpassing result. Its
+focused-console witness observed duplicate F24 down, not the required balanced
+single cycle. Loss of focus prevents reliable attribution of that anomaly;
+preserve the reports, do not weaken assertions or relabel them as passing.
+
+Change the canonical registration constants and tests, current instructions and
+metadata. The all-controller stop/release callback, no-repeat behavior and mouse/
+tray recovery are unchanged. Registration still checks runtime conflicts; no
+shortcut is promised conflict-free in every app. Prepare a separate matching
+kit and preserve profiles and older candidates. First perform an attended
+Rehearsal-on, no-held-keys check from blank Notepad: the remote session and target
+focus must survive and Tappy must disarm. Only after that is confirmed may the
+held-output witness be repeated. No new physical pass, public release, driver
+change, security-policy change or certification follows from this patch.
+
+## D-047 — Explain neutral-state refusal without weakening the gate
+
+**Status:** Implemented and verified locally, 2026-09-28; not deployed to TESTBED.
+
+**Decision:** Retain the first blocking Windows virtual key from the same
+pre-arm check that refuses capture. Display its name and manual recovery
+guidance in full-contrast, wrapping text. Keep the existing monitored ranges,
+high-bit semantics, unknown-blocker refusal and explicit confirmation flow.
+Do not record typing history, inject unowned key releases or bypass the guard.
+
+The attended Shift/NumPad1 comparison reproduced End-down with Tappy closed.
+That does not identify the responsible input-stack component. D-046's shortcut
+therefore remains unaccepted on this setup despite its narrow F24 cleanup pass.
+No new shortcut is chosen by this decision; keyboard suitability and a separate
+attended precheck must precede another held-output test. Local verification and
+deployment boundaries are in `IDENTIFICATION_FEEDBACK_CHECKPOINT_2026-09-28.md`.
+
+## D-048 - Dedicated Pause/Break emergency stop (December 25, 2026)
+
+The owner confirmed a dedicated Pause/Break key and chose it for H001.
+Use VK_PAUSE (0x13) alone with MOD_NOREPEAT. This supersedes D-046.
+Keep the all-controller stop, registration warning and mouse and tray controls.
+Do not change profiles or frozen kits. Existing Pause assignments may interact
+with registration. Verify that separately before relying on them.
+
+H002 requires a matching build, neutral input including End, and an attended
+Rehearsal check with no held keys before any held-output test. Verify remote
+connection, foreground focus and disarm. Previous F24 results apply only to
+their original build.

@@ -223,7 +223,7 @@ public sealed class NativeLogitechG13DeviceEnumerator : ILogitechG13DeviceEnumer
         }
     }
 
-    private static string? GetDevicePath(nint deviceHandle)
+    internal static string? GetDevicePath(nint deviceHandle)
     {
         uint characterCount = 0;
         var result = RawInputNativeMethods.GetRawInputDeviceInfo(

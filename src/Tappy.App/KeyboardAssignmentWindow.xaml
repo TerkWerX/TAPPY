@@ -215,11 +215,15 @@
                     </Grid>
                 </TabItem>
 
-                <TabItem Header="Text + delay">
+                <TabItem Header="Text + delay"><ScrollViewer VerticalScrollBarVisibility="Auto">
                     <StackPanel Margin="14">
                         <TextBlock Text="TEXT TO TYPE" Style="{StaticResource FormLabel}" Margin="0,0,0,5" />
                         <TextBox x:Name="TextValueBox" Height="160" AcceptsReturn="True" TextWrapping="Wrap"
                                  VerticalScrollBarVisibility="Auto" Padding="8" />
+                        <CheckBox Name="DynamicText" ToolTip="Dynamic IDs apply only to this text step. Use preview to insert fixed text instead." Content="Resolve {control} and {layer} IDs on each press" />
+                        <TextBlock Text="Preview variables • one name=value per line" />
+                        <TextBox Name="Variables" AutomationProperties.Name="Preview variables" ToolTip="One name=value per line. Use {name}, {control} or {layer} in text." AcceptsReturn="True" MaxHeight="60" />
+                        <Button Content="Preview and insert variables…" Click="PreviewText" />
                         <Button Content="Add text step" HorizontalAlignment="Left" Margin="0,10,0,0"
                                 Click="AddTextStep_OnClick" />
                         <Separator Margin="0,18" />
@@ -228,12 +232,22 @@
                         <Button Content="Add delay step" HorizontalAlignment="Left" Margin="0,10,0,0"
                                 Click="AddDelayStep_OnClick" />
                     </StackPanel>
-                </TabItem>
+                </ScrollViewer></TabItem>
 
-                <TabItem Header="Mouse">
+                <TabItem Header="Mouse"><ScrollViewer VerticalScrollBarVisibility="Auto">
                     <StackPanel Margin="14">
                         <TextBlock Text="MOUSE ACTION" Style="{StaticResource FormLabel}" Margin="0,0,0,5" />
                         <ComboBox x:Name="MouseActionBox" SelectedIndex="0">
+                            <ComboBoxItem Tag="Left down"><TextBlock Text="Left down" Foreground="{DynamicResource ComboBoxTextBrush}" /></ComboBoxItem>
+                            <ComboBoxItem Tag="Left up"><TextBlock Text="Left up" Foreground="{DynamicResource ComboBoxTextBrush}" /></ComboBoxItem>
+                            <ComboBoxItem Tag="Right down"><TextBlock Text="Right down" Foreground="{DynamicResource ComboBoxTextBrush}" /></ComboBoxItem>
+                            <ComboBoxItem Tag="Right up"><TextBlock Text="Right up" Foreground="{DynamicResource ComboBoxTextBrush}" /></ComboBoxItem>
+                            <ComboBoxItem Tag="Middle down"><TextBlock Text="Middle down" Foreground="{DynamicResource ComboBoxTextBrush}" /></ComboBoxItem>
+                            <ComboBoxItem Tag="Middle up"><TextBlock Text="Middle up" Foreground="{DynamicResource ComboBoxTextBrush}" /></ComboBoxItem>
+                            <ComboBoxItem Tag="X1 down"><TextBlock Text="X1 down" Foreground="{DynamicResource ComboBoxTextBrush}" /></ComboBoxItem>
+                            <ComboBoxItem Tag="X1 up"><TextBlock Text="X1 up" Foreground="{DynamicResource ComboBoxTextBrush}" /></ComboBoxItem>
+                            <ComboBoxItem Tag="X2 down"><TextBlock Text="X2 down" Foreground="{DynamicResource ComboBoxTextBrush}" /></ComboBoxItem>
+                            <ComboBoxItem Tag="X2 up"><TextBlock Text="X2 up" Foreground="{DynamicResource ComboBoxTextBrush}" /></ComboBoxItem>
                             <ComboBoxItem Tag="Left click"><TextBlock Text="Left click" Foreground="{DynamicResource ComboBoxTextBrush}" /></ComboBoxItem>
                             <ComboBoxItem Tag="Right click"><TextBlock Text="Right click" Foreground="{DynamicResource ComboBoxTextBrush}" /></ComboBoxItem>
                             <ComboBoxItem Tag="Middle click"><TextBlock Text="Middle click" Foreground="{DynamicResource ComboBoxTextBrush}" /></ComboBoxItem>
@@ -247,25 +261,28 @@
                         <TextBox x:Name="MouseXBox" Text="0" Padding="8" />
                         <TextBlock Text="Y / VERTICAL AMOUNT" Style="{StaticResource FormLabel}" />
                         <TextBox x:Name="MouseYBox" Text="120" Padding="8" />
+                        <Button Content="Add left drag by X and Y" Click="DragClick" />
                         <Button Content="Add mouse step" HorizontalAlignment="Left" Margin="0,14,0,0"
                                 Click="AddMouseStep_OnClick" />
                     </StackPanel>
-                </TabItem>
+                </ScrollViewer></TabItem>
 
-                <TabItem Header="Program">
+                <TabItem Header="Program"><ScrollViewer VerticalScrollBarVisibility="Auto">
                     <StackPanel Margin="14">
                         <TextBlock Text="PROGRAM, FILE, FOLDER, OR URL" Style="{StaticResource FormLabel}" Margin="0,0,0,5" />
+                        <Button Content="Browse for program…" Click="BrowseProgram" />
                         <TextBox x:Name="ProgramPathBox" Padding="8" />
                         <TextBlock Text="ARGUMENTS (OPTIONAL)" Style="{StaticResource FormLabel}" />
                         <TextBox x:Name="ProgramArgumentsBox" Padding="8" />
                         <TextBlock Text="WORKING DIRECTORY (OPTIONAL)" Style="{StaticResource FormLabel}" />
+                        <Button Content="Choose folder…" Click="BrowseFolder" />
                         <TextBox x:Name="ProgramWorkingDirectoryBox" Padding="8" />
                         <Button Content="Add launch step" HorizontalAlignment="Left" Margin="0,14,0,0"
                                 Click="AddProgramStep_OnClick" />
                     </StackPanel>
-                </TabItem>
+                </ScrollViewer></TabItem>
 
-                <TabItem Header="PowerShell">
+                <TabItem Header="PowerShell"><ScrollViewer VerticalScrollBarVisibility="Auto">
                     <StackPanel Margin="14">
                         <TextBlock Text="POWERSHELL HOST" Style="{StaticResource FormLabel}" Margin="0,0,0,5" />
                         <ComboBox x:Name="PowerShellHostBox" SelectedIndex="0">
@@ -276,13 +293,15 @@
                         <TextBox x:Name="PowerShellCommandBox" Height="190" AcceptsReturn="True"
                                  TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" Padding="8" />
                         <TextBlock Text="WORKING DIRECTORY (OPTIONAL)" Style="{StaticResource FormLabel}" />
+                        <CheckBox x:Name="CaptureBox" Content="Capture next PowerShell result in memory (any tab)" Checked="EnableCapture" Unchecked="DisableCapture" />
+                        <Button Content="View and clear latest result" Click="ViewResult" />
                         <TextBox x:Name="PowerShellWorkingDirectoryBox" Padding="8" />
                         <Button Content="Add PowerShell step" HorizontalAlignment="Left" Margin="0,14,0,0"
                                 Click="AddPowerShellStep_OnClick" />
                     </StackPanel>
-                </TabItem>
+                </ScrollViewer></TabItem>
 
-                <TabItem Header="MIDI">
+                <TabItem Header="MIDI"><ScrollViewer VerticalScrollBarVisibility="Auto">
                     <StackPanel Margin="14">
                         <TextBlock Text="MIDI OUTPUT" Style="{StaticResource FormLabel}" Margin="0,0,0,5" />
                         <DockPanel>
@@ -303,12 +322,15 @@
                         <TextBox x:Name="MidiData1Box" Text="60" Padding="8" />
                         <TextBlock Text="VELOCITY / VALUE (0–127)" Style="{StaticResource FormLabel}" />
                         <TextBox x:Name="MidiData2Box" Text="100" Padding="8" />
+                        <Button Content="Presets and simulated send…" Click="PresetClick" Tag="MIDI" />
+                        <CheckBox Name="MidiPickup" Content="CC pickup • wait for value crossing, then follow absolute input" />
+                        <Button Content="Scale sample into velocity/value…" Click="ScaleClick" />
                         <Button Content="Add MIDI step" HorizontalAlignment="Left" Margin="0,14,0,0"
                                 Click="AddMidiStep_OnClick" />
                     </StackPanel>
-                </TabItem>
+                </ScrollViewer></TabItem>
 
-                <TabItem Header="OSC">
+                <TabItem Header="OSC"><ScrollViewer VerticalScrollBarVisibility="Auto">
                     <StackPanel Margin="14">
                         <TextBlock Text="HOST" Style="{StaticResource FormLabel}" Margin="0,0,0,5" />
                         <TextBox x:Name="OscHostBox" Text="127.0.0.1" Padding="8" />
@@ -318,10 +340,11 @@
                         <TextBox x:Name="OscAddressBox" Text="/tappy" Padding="8" />
                         <TextBlock Text="VALUES (COMMA-SEPARATED INTS, FLOATS, OR TEXT)" Style="{StaticResource FormLabel}" />
                         <TextBox x:Name="OscValuesBox" Padding="8" />
+                        <Button Content="Presets and simulated send…" Click="PresetClick" Tag="OSC" />
                         <Button Content="Add OSC step" HorizontalAlignment="Left" Margin="0,14,0,0"
                                 Click="AddOscStep_OnClick" />
                     </StackPanel>
-                </TabItem>
+                </ScrollViewer></TabItem>
             </TabControl>
 
             <Border Grid.Column="2" Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource BorderBrush}"
@@ -333,6 +356,10 @@
                         <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
                     <StackPanel>
+                        <WrapPanel>
+                            <Button x:Name="SwapSide" Click="SwapSide_Click" Content="Edit release" />
+                            <CheckBox x:Name="RecordTiming" Content="Time added steps" Margin="8" Unchecked="ResetTiming" />
+                        </WrapPanel>
                         <TextBlock Text="STEPS IN THIS ASSIGNMENT" Style="{StaticResource FormLabel}" Margin="0,0,0,4" />
                         <TextBlock Text="Steps run from top to bottom. Use explicit delays when timing matters."
                                    Foreground="{DynamicResource MutedTextBrush}" TextWrapping="Wrap" />

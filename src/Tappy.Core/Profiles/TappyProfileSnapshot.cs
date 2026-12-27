@@ -237,6 +237,7 @@ public sealed class ControllerLayoutSnapshot
         GridColumns = source.GridColumns;
         GridRows = source.GridRows;
         SnapToGrid = source.SnapToGrid;
+        IsLayoutLocked = source.IsLayoutLocked;
         Zoom = source.Zoom;
         PhotoPaneWidth = source.PhotoPaneWidth;
         _rows = source.Rows.Select(row => new LayoutRowSnapshot(row)).ToArray();
@@ -249,6 +250,7 @@ public sealed class ControllerLayoutSnapshot
     public int GridColumns { get; }
     public int GridRows { get; }
     public bool SnapToGrid { get; }
+    public bool IsLayoutLocked { get; }
     public double Zoom { get; }
     public double PhotoPaneWidth { get; }
     public IReadOnlyList<LayoutRowSnapshot> Rows { get; }
@@ -261,6 +263,7 @@ public sealed class ControllerLayoutSnapshot
         GridColumns = GridColumns,
         GridRows = GridRows,
         SnapToGrid = SnapToGrid,
+        IsLayoutLocked = IsLayoutLocked,
         Zoom = Zoom,
         PhotoPaneWidth = PhotoPaneWidth,
         Rows = _rows.Select(row => row.ToEditable()).ToList()

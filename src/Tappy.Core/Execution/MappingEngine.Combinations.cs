@@ -18,13 +18,13 @@ public sealed partial class MappingEngine
     }
     private readonly Dictionary<ControllerSessionId, CombinationGesture> _combinationGestures = [];
 
-    private MappingResult? ProcessCombination(ControllerSessionId session, ControlSignal signal)
+    private MappingResult? ProcessCombination(ControllerSessionId session, ControlSignal signal, string? pressedBank)
     {
         _combinationGestures.TryGetValue(session, out var gesture);
         if (gesture is null)
         {
             if (signal.Kind != ControlSignalKind.Press || !_connected.TryGetValue(session, out var controller)) { return null; }
-            var layer = _activeLayers.GetValueOrDefault(session, controller.ActiveLayerId);
+            var layer = pressedBank ?? _activeLayers.GetValueOrDefault(session, controller.ActiveLayerId);
             var combinations = controller.Combinations.Where(c =>
                 controller.BankControls.Any(b => b.ControlId == c.ControlId) || controller.FindLayer(layer)?.FindBinding(c.ControlId) is { Enabled: true }).ToArray();
             if (!combinations.Any(c => c.Members.Contains(signal.ControlId))) { return null; }

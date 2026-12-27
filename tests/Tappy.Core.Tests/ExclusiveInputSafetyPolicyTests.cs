@@ -188,4 +188,17 @@ public sealed class ExclusiveInputSafetyPolicyTests
             new ExclusiveKeyboardCandidate("primary", true, true, true),
             new ExclusiveKeyboardCandidate("secondary", true, true, true)
         };
+
+    [Fact]
+    public void MissingBrokerDuringUpdateRejectsEvenPreviouslyAcknowledgedRoles()
+    {
+        var before = GoodBackend();
+        Assert.True(Evaluate(backend: before).Allowed);
+        var lost = Evaluate(backend: before with { BrokerAuthenticated = false });
+        Assert.False(lost.Allowed);
+        Assert.Equal("backend-unavailable", lost.Code);
+        Assert.False(Evaluate(backend: before with { DriverLoaded = false }).Allowed);
+        Assert.False(Evaluate(backend: before with { PrimaryPassThroughAcknowledged = false }).Allowed);
+    }
+
 }
