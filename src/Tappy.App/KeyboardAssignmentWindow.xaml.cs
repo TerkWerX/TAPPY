@@ -17,7 +17,7 @@ public partial class KeyboardAssignmentWindow : Window
     private readonly IReadOnlyList<KeyboardAssignmentOption> _allOptions;
     private readonly Func<IReadOnlyList<WinMmMidiOutput.Device>> _enumerateMidiDevices;
     private readonly List<ControllerActionStepDefinition> _steps = [];
-    private ControllerActionSequenceDefinition _preservedReleaseSequence = new();
+    private ControllerActionSequenceDefinition _otherSequence = new();
     private int _editingStepIndex = -1;
 
     public KeyboardAssignmentWindow(
@@ -35,6 +35,7 @@ public partial class KeyboardAssignmentWindow : Window
         _enumerateMidiDevices = enumerateMidiDevices ?? throw new ArgumentNullException(nameof(enumerateMidiDevices));
         _allOptions = KeyboardAssignmentCatalog.Create();
         InitializeComponent();
+        CaptureBox.IsChecked = ShellResult.Enabled;
         ControlLabelText.Text = $"Selected controller control: {controlLabel}";
         CategoryBox.ItemsSource = KeyboardAssignmentCatalog.CreateCategories(_allOptions);
         CategoryBox.SelectedIndex = 0;
@@ -49,6 +50,7 @@ public partial class KeyboardAssignmentWindow : Window
             LoadExistingAssignment(existingAssignment);
         }
 
+        TimingBox.SelectionChanged += (_, _) => SwapSide.Content = TimingBox.SelectedIndex == 3 ? "Edit press" : "Edit release";
         SearchBox.Focus();
     }
 
@@ -66,7 +68,7 @@ public partial class KeyboardAssignmentWindow : Window
         var editRelease = press.IsEmpty && !release.IsEmpty;
         var editable = editRelease ? release : press;
         _steps.AddRange(editable.Steps.Select(step => step.Clone()));
-        _preservedReleaseSequence = !editRelease && !release.IsEmpty
+        _otherSequence = !editRelease && !release.IsEmpty
             ? release
             : new ControllerActionSequenceDefinition();
         TimingBox.SelectedIndex = editRelease
@@ -150,6 +152,7 @@ public partial class KeyboardAssignmentWindow : Window
         return new ControllerActionStepDefinition
         {
             Type = ControllerActionStepType.Text,
+            Target = DynamicText.IsChecked == true ? "Tappy.Text.Context.v1" : "",
             Value = TextValueBox.Text
         };
     }
@@ -317,6 +320,7 @@ public partial class KeyboardAssignmentWindow : Window
         return new ControllerActionStepDefinition
         {
             Type = ControllerActionStepType.Midi,
+            Arguments = kind == "cc" && MidiPickup.IsChecked == true ? "Tappy.Pickup.v1" : "",
             Value = description,
             Target = target ?? string.Empty
         };
@@ -385,6 +389,20 @@ public partial class KeyboardAssignmentWindow : Window
         }
 
         step.Normalize();
+        if (RecordTiming.IsChecked == true)
+        {
+            var now = Environment.TickCount64;
+            if (_lastTick is long start && _steps.Count > 0)
+            {
+                if (_steps.Count >= 499 || now - start > 600000)
+                {
+                    ShowError("Timing exceeds the sequence limits. Stop timing to continue.");
+                    return;
+                }
+                _steps.Add(new() { Type = ControllerActionStepType.Delay, DurationMs = (int)Math.Max(1, now - start) });
+            }
+            _lastTick = now;
+        }
         _steps.Add(step);
         EndStepEdit();
         RefreshStepList(_steps.Count - 1);
@@ -476,6 +494,7 @@ public partial class KeyboardAssignmentWindow : Window
                 }
             case ControllerActionStepType.Text:
                 ActionTabs.SelectedIndex = 1;
+                DynamicText.IsChecked = step.Target == "Tappy.Text.Context.v1";
                 TextValueBox.Text = step.Value;
                 TextValueBox.Focus();
                 return true;
@@ -545,6 +564,7 @@ public partial class KeyboardAssignmentWindow : Window
                     });
                     MidiChannelBox.Text = message.Channel.ToString();
                     MidiData1Box.Text = message.Data1.ToString();
+                    MidiPickup.IsChecked = step.Arguments == "Tappy.Pickup.v1";
                     MidiData2Box.Text = message.Data2.ToString();
                     SelectMidiDevice(step.Target);
                     return true;
@@ -631,6 +651,7 @@ public partial class KeyboardAssignmentWindow : Window
     private void ClearSteps_OnClick(object sender, RoutedEventArgs e)
     {
         _steps.Clear();
+        _lastTick = null;
         EndStepEdit();
         RefreshStepList();
         ShowStatus("Assignment steps cleared.");
@@ -641,7 +662,9 @@ public partial class KeyboardAssignmentWindow : Window
         SequenceList.ItemsSource = _steps.Select(step => new StepRow(step, step.ToSummary())).ToArray();
         SequenceList.SelectedIndex = selectedIndex;
         SequenceCountText.Text = $"{_steps.Count:N0} of 500 steps";
-        AssignButton.IsEnabled = _steps.Count > 0;
+        AssignButton.IsEnabled = _steps.Count > 0 || !_otherSequence.IsEmpty;
+        ((ComboBoxItem)TimingBox.Items[3]).IsEnabled = _otherSequence.IsEmpty || TimingBox.SelectedIndex == 3;
+        SwapSide.Content = TimingBox.SelectedIndex == 3 ? "Edit press" : "Edit release";
         UpdateStepButtons();
     }
 
@@ -666,13 +689,27 @@ public partial class KeyboardAssignmentWindow : Window
 
     private void AssignButton_OnClick(object sender, RoutedEventArgs e)
     {
+        if (TimingBox.SelectedIndex == 3 && !_otherSequence.IsEmpty)
+        {
+            SwapSide_Click(sender, e);
+        }
+        if (_steps.Count == 0 && !_otherSequence.IsEmpty)
+        {
+            SwapSide_Click(sender, e);
+        }
         if (_steps.Count == 0)
         {
             ShowError("Add one or more steps first.");
             return;
         }
 
+        static bool Pickup(ControllerActionStepDefinition s) => s.Type == ControllerActionStepType.Midi && s.Arguments == "Tappy.Pickup.v1";
         var timing = SelectedTag(TimingBox);
+        if (_otherSequence.Steps.Any(Pickup) || (_steps.Any(Pickup) && (timing != "PressOnce" || _steps.Count != 1 || !_otherSequence.IsEmpty)))
+        {
+            ShowError("Pickup requires a single run-once CC press with no release action.");
+            return;
+        }
         if (timing == "RepeatWhileHeld" && _steps.Any(step =>
                 step.Type is ControllerActionStepType.LaunchProgram or ControllerActionStepType.PowerShellCommand))
         {
@@ -681,7 +718,7 @@ public partial class KeyboardAssignmentWindow : Window
         }
 
         // Preserve the established synchronous keyboard path for the common one-step case.
-        if (_preservedReleaseSequence.IsEmpty &&
+        if (_otherSequence.IsEmpty &&
             _steps.Count == 1 && _steps[0].Type == ControllerActionStepType.KeyboardChord &&
             timing != "RepeatWhileHeld")
         {
@@ -707,6 +744,7 @@ public partial class KeyboardAssignmentWindow : Window
             _ => ControllerActionSequenceMode.RunOnce
         };
         var name = SummarizeAssignment(_steps);
+        if (!_otherSequence.IsEmpty) _otherSequence.Name = SummarizeAssignment(_otherSequence.Steps);
         var sequence = new ControllerActionSequenceDefinition
         {
             Name = name,
@@ -715,7 +753,7 @@ public partial class KeyboardAssignmentWindow : Window
         };
         ActionResult = timing == "ReleaseOnce"
             ? new ControllerActionAssignment(name, new ControllerActionSequenceDefinition(), sequence)
-            : new ControllerActionAssignment(name, sequence, _preservedReleaseSequence.Clone());
+            : new ControllerActionAssignment(name, sequence, _otherSequence.Clone());
         Result = null;
         AcceptAssignment();
     }
@@ -780,4 +818,173 @@ public partial class KeyboardAssignmentWindow : Window
         ValidationText.Foreground = (System.Windows.Media.Brush)FindResource("TextBrush");
         ValidationText.Text = message;
     }
+
+    private long? _lastTick;
+    internal string? ControlName { get; init; }
+    internal string? BankName { get; init; }
+    private void ResetTiming(object sender, RoutedEventArgs e) => _lastTick = null;
+
+    internal void SwapSide_Click(object sender, RoutedEventArgs e)
+    {
+        var release = TimingBox.SelectedIndex == 3;
+        var other = _otherSequence;
+        _otherSequence = new()
+        {
+            Mode = TimingBox.SelectedIndex switch
+            {
+                1 => ControllerActionSequenceMode.WhileHeld,
+                2 => ControllerActionSequenceMode.RepeatWhileHeld,
+                _ => ControllerActionSequenceMode.RunOnce
+            },
+            Steps = [.. _steps]
+        };
+        _steps.Clear();
+        _steps.AddRange(other.Steps);
+        TimingBox.SelectedIndex = release ? other.Mode switch
+        {
+            ControllerActionSequenceMode.WhileHeld => 1,
+            ControllerActionSequenceMode.RepeatWhileHeld => 2,
+            _ => 0
+        } : 3;
+        TimingBox.IsEnabled = release || _otherSequence.IsEmpty;
+        RecordTiming.IsChecked = false;
+        EndStepEdit();
+        RefreshStepList();
+    }
+
+    internal static string Expand(string text, string variables, string control, string layer)
+    {
+        var values = new Dictionary<string, string> { ["control"] = control, ["layer"] = layer };
+        foreach (var line in variables.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            var pair = line.Split('=', 2);
+            if (pair.Length != 2 || pair[0].Trim().Length == 0 || !values.TryAdd(pair[0].Trim(), pair[1]))
+                throw new ArgumentException("Use a unique name=value on each line.");
+        }
+        if (text.Length > 32768) throw new ArgumentException("Preview is too long.");
+        var length = text.Length;
+        return System.Text.RegularExpressions.Regex.Replace(text, @"\{([^{}\s]+)\}", match =>
+        {
+            var value = values.GetValueOrDefault(match.Groups[1].Value, match.Value);
+            if ((length += value.Length - match.Length) > 32768) throw new ArgumentException("Preview is too long.");
+            return value;
+        });
+    }
+
+    private void PreviewText(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var value = Expand(TextValueBox.Text, Variables.Text, ControlName ?? ControlLabelText.Text.Split(": ", 2).Last(), BankName ?? "");
+            if (value.Length > 32768) throw new ArgumentException("Preview is too long.");
+            if (System.Windows.MessageBox.Show(this, value, "Replace text with this fixed preview?", MessageBoxButton.YesNo) == MessageBoxResult.Yes)
+            {
+                DynamicText.IsChecked = false;
+                TextValueBox.Text = value;
+            }
+        }
+        catch (ArgumentException error) { ShowError(error.Message); }
+    }
+
+    private void DragClick(object sender, RoutedEventArgs e)
+    {
+        if (_steps.Count > 497) { ShowError("Drag needs three free steps."); return; }
+        if (!TryInteger(MouseXBox.Text, -100000, 100000, "X", out var x) ||
+            !TryInteger(MouseYBox.Text, -100000, 100000, "Y", out var y)) return;
+        _steps.Add(new() { Type = ControllerActionStepType.MouseButton, Value = "Left down" });
+        _steps.Add(new() { Type = ControllerActionStepType.MouseMove, X = x, Y = y });
+        _steps.Add(new() { Type = ControllerActionStepType.MouseButton, Value = "Left up" });
+        EndStepEdit();
+        RefreshStepList();
+    }
+
+    private void BrowseProgram(object sender, RoutedEventArgs e)
+    {
+        var dialog = new Microsoft.Win32.OpenFileDialog { Filter = "Programs|*.exe" };
+        if (dialog.ShowDialog(this) == true) ProgramPathBox.Text = dialog.FileName;
+    }
+
+    private void BrowseFolder(object sender, RoutedEventArgs e)
+    {
+        var dialog = new Microsoft.Win32.OpenFolderDialog();
+        if (dialog.ShowDialog(this) == true) ProgramWorkingDirectoryBox.Text = dialog.FolderName;
+    }
+
+    private void EnableCapture(object sender, RoutedEventArgs e) => ShellResult.Enabled = true;
+    private void DisableCapture(object sender, RoutedEventArgs e) => ShellResult.Enabled = false;
+    private void ViewResult(object sender, RoutedEventArgs e) =>
+        System.Windows.MessageBox.Show(this, ShellResult.Take(), "PowerShell result");
+
+
+    private void ScaleClick(object sender, RoutedEventArgs e)
+    {
+        var values = Microsoft.VisualBasic.Interaction.InputBox("Sample, minimum, maximum (reverse endpoints to invert)", "Scale to MIDI", "64,0,127").Split(',');
+        if (values.Length == 3 && int.TryParse(values[0], out var sample) && int.TryParse(values[1], out var min) &&
+            int.TryParse(values[2], out var max) && min != max) MidiData2Box.Text = StudioData.Scale(sample, min, max).ToString();
+        else ShowError("Enter three integers with distinct endpoints.");
+    }
+
+    private void PresetClick(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var midi = ((FrameworkElement)sender).Tag?.ToString() == "MIDI";
+            var file = midi ? "midi.json" : "osc.json";
+            var presets = StudioData.Read<Dictionary<string, ControllerActionStepDefinition>>(file);
+            var panel = new StackPanel { Margin = new Thickness(18) };
+            var dialog = new Window { Owner = this, Title = "Endpoint presets • offline", Content = new ScrollViewer { Content = panel }, Width = 460, Height = 440, Background = Background, Foreground = Foreground };
+            var choice = new System.Windows.Controls.ComboBox { IsEditable = true, ItemsSource = presets.Keys.ToArray() };
+            System.Windows.Automation.AutomationProperties.SetName(choice, "Endpoint preset name");
+            panel.Children.Add(new TextBlock { Text = "Choose a preset or enter a new name" });
+            panel.Children.Add(choice);
+            var output = new System.Windows.Controls.TextBox { IsReadOnly = true, TextWrapping = TextWrapping.Wrap, Height = 90, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+            panel.Children.Add(output);
+            void ButtonFor(string label, Action action)
+            {
+                var button = new System.Windows.Controls.Button { Content = label };
+                panel.Children.Add(button);
+                button.Click += (_, _) =>
+                {
+                    try { action(); }
+                    catch (Exception ex) { output.Text = ex.Message; }
+                };
+            }
+            ControllerActionStepDefinition Current() => (midi ? BuildMidiStep(null) : BuildOscStep()) ??
+                throw new ArgumentException("Check the editor values.");
+            ButtonFor("Insert variables from Text + delay into fields", () =>
+            {
+                System.Windows.Controls.TextBox[] fields = midi ? [MidiChannelBox, MidiData1Box, MidiData2Box] :
+                    [OscHostBox, OscPortBox, OscAddressBox, OscValuesBox];
+                var expanded = fields.Select(field => Expand(field.Text, Variables.Text, ControlName ?? "", BankName ?? "")).ToArray();
+                if (System.Windows.MessageBox.Show(dialog, string.Join("\n", expanded), "Replace fields with these values?",
+                    MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+                for (var i = 0; i < fields.Length; i++) fields[i].Text = expanded[i];
+            });
+            ButtonFor("Simulate current fields • no transmission", () => output.Text = StudioData.Preview(Current()));
+            ButtonFor("Save new preset", () =>
+            {
+                var name = choice.Text.Trim();
+                if (name.Length is 0 or > 80 || presets.ContainsKey(name)) throw new ArgumentException("Enter a new name up to 80 characters.");
+                presets.Add(name, Current());
+                StudioData.Save(file, presets);
+                dialog.Close();
+            });
+            ButtonFor("Load into editor", () =>
+            {
+                var step = presets[choice.Text];
+                if (step.Type != (midi ? ControllerActionStepType.Midi : ControllerActionStepType.Osc)) throw new ArgumentException("Wrong preset type.");
+                _ = StudioData.Preview(step);
+                if (midi && step.Target.Length > 0 && !MidiDeviceBox.Items.OfType<WinMmMidiOutput.Device>().Any(d => d.Name == step.Target))
+                    throw new ArgumentException("The saved MIDI device is unavailable.");
+                if (PopulateEditor(step)) dialog.Close();
+            });
+            ButtonFor("Delete selected preset", () =>
+            {
+                if (presets.Remove(choice.Text)) { StudioData.Save(file, presets); dialog.Close(); }
+            });
+            dialog.ShowDialog();
+        }
+        catch (Exception ex) { ShowError(ex.Message); }
+    }
+
 }

@@ -27,7 +27,26 @@ public sealed class ProfileSerializer
 
         try
         {
-            var profile = JsonSerializer.Deserialize<TappyProfile>(json, Options)
+            // Read the schema before interpreting any fields that may have changed type.
+            using var document = JsonDocument.Parse(json);
+            if (document.RootElement.ValueKind != JsonValueKind.Object)
+            { throw new InvalidDataException("Expected a Tappy profile object."); }
+            var versionSeen = false;
+            foreach (var property in document.RootElement.EnumerateObject())
+            {
+                if (!property.Name.Equals("SchemaVersion", StringComparison.OrdinalIgnoreCase)) { continue; }
+                if (versionSeen || property.Value.ValueKind != JsonValueKind.Number ||
+                    !property.Value.TryGetInt32(out var version) || version < 0)
+                { throw new InvalidDataException("Invalid or duplicate profile schema."); }
+                if (version > TappyProfile.CurrentSchemaVersion)
+                {
+                    throw new InvalidDataException(
+                        $"Profile schema {version} requires a newer version of Tappy. The file was left unchanged.",
+                        new NotSupportedException("Future profile schema"));
+                }
+                versionSeen = true;
+            }
+            var profile = document.RootElement.Deserialize<TappyProfile>(Options)
                 ?? throw new InvalidDataException("The Tappy profile is invalid.");
             ValidateCollectionEntries(profile);
             profile.Normalize();
@@ -85,7 +104,7 @@ public sealed class ProfileSerializer
         _ => throw new JsonException("Profile identifiers must be strings.")
     };
 
-    private static JsonSerializerOptions CreateOptions()
+    internal static JsonSerializerOptions CreateOptions()
     {
         var options = new JsonSerializerOptions
         {

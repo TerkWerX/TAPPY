@@ -14,10 +14,12 @@ internal sealed class ControllerSessionFactory : IAsyncDisposable
     private readonly OwnedKeyboardOutput _keyboard = new(new SendInputKeyboardOutput());
     private readonly WindowsControllerActionOutput _actions;
     private readonly IWindowsLifecycleSignalSource _lifecycle;
+    private readonly bool _allowStartupRestore;
 
-    internal ControllerSessionFactory(IWindowsLifecycleSignalSource lifecycle)
+    internal ControllerSessionFactory(IWindowsLifecycleSignalSource lifecycle, bool allowStartupRestore = true)
     {
         _lifecycle = lifecycle;
+        _allowStartupRestore = allowStartupRestore;
         _actions = new WindowsControllerActionOutput(_keyboard);
     }
 
@@ -36,13 +38,14 @@ internal sealed class ControllerSessionFactory : IAsyncDisposable
             midiInputProvider: new WinMmMidiInputProvider(),
             controllerLedOutput: new WinMmMidiOutput(),
             logitechG13LightingOutput: new NativeLogitechG13LightingOutput(),
-            tartarusIndicatorOutput: new NativeRazerTartarusIndicatorOutput());
+            tartarusIndicatorOutput: new NativeRazerTartarusIndicatorOutput(),
+            allowStartupRestore: _allowStartupRestore);
     }
 
     public async ValueTask DisposeAsync()
     {
-        _actions.Dispose();
-        await _host.DisposeAsync().ConfigureAwait(false);
+        try { _actions.Dispose(); }
+        finally { await _host.DisposeAsync().ConfigureAwait(false); }
     }
 }
 

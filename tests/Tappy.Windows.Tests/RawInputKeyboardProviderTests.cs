@@ -86,6 +86,56 @@ public sealed class RawInputKeyboardProviderTests
     }
 
     [Fact]
+    public async Task Neutral_refusal_reports_same_snapshot_key_and_retry_does_not_keep_old_failure()
+    {
+        var host = new FakeRawInputMessageHost();
+        var reads = 0;
+        await using var provider = new RawInputKeyboardProvider(
+            new FakeRawInputDeviceEnumerator(First, Second), host,
+            keyboardReleaseStateReader: () => ++reads == 1
+                ? KeyboardReleaseState.Held(0x23)
+                : KeyboardReleaseState.Released);
+        var identificationCount = 0;
+        provider.IdentificationInputReceived += (_, _) => identificationCount++;
+
+        Assert.False(provider.SetCaptureTarget(First.SessionHandle, out var failure));
+        Assert.Equal(1, reads);
+        Assert.Contains("Windows reports End as held", failure);
+        Assert.Null(provider.CaptureTarget);
+        host.Emit(Press(First.SessionHandle, makeCode: 0x4F, virtualKey: 0x23));
+        Assert.Equal(0, identificationCount);
+
+        Assert.True(provider.SetCaptureTarget(First.SessionHandle, out failure));
+        Assert.Equal(2, reads);
+        Assert.Null(failure);
+        Assert.Equal(First.SessionHandle, provider.CaptureTarget);
+        Assert.True(provider.SetCaptureTarget(null, out failure));
+        Assert.Null(failure);
+        Assert.Equal(2, reads);
+    }
+
+    [Fact]
+    public async Task Missing_device_is_not_described_as_a_held_key()
+    {
+        var reads = 0;
+        await using var provider = new RawInputKeyboardProvider(
+            new FakeRawInputDeviceEnumerator(First, Second), new FakeRawInputMessageHost(),
+            keyboardReleaseStateReader: () => { reads++; return KeyboardReleaseState.Held(0x23); });
+
+        Assert.False(provider.SetCaptureTarget((nint)999, out var failure));
+        Assert.Contains("no longer available", failure);
+        Assert.DoesNotContain("End", failure);
+        Assert.Equal(0, reads);
+    }
+
+    [Fact]
+    public void Conflicting_release_state_readers_are_rejected() =>
+        Assert.Throws<ArgumentException>(() => new RawInputKeyboardProvider(
+            new FakeRawInputDeviceEnumerator(First), new FakeRawInputMessageHost(),
+            keyboardIsNeutral: () => true,
+            keyboardReleaseStateReader: () => KeyboardReleaseState.Held(0x23)));
+
+    [Fact]
     public async Task IdentificationIsTargetOnlyAndCannotReachNormalMapping()
     {
         var host = new FakeRawInputMessageHost();

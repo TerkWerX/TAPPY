@@ -26,25 +26,69 @@ public static class ReadinessSmokeRunner
             return 2;
         }
 
+        var dataRoot = Environment.GetEnvironmentVariable("TAPPY_SMOKE_DATA_ROOT");
+        var result = await CheckAsync(AppContext.BaseDirectory, dataRoot, cancellationToken).ConfigureAwait(false);
+        var resultDirectory = Path.GetDirectoryName(resultPath);
+        if (!string.IsNullOrWhiteSpace(resultDirectory)) { Directory.CreateDirectory(resultDirectory); }
+        await File.WriteAllTextAsync(resultPath, JsonSerializer.Serialize(result, JsonOptions), cancellationToken)
+            .ConfigureAwait(false);
+        return result.Ready ? 0 : 1;
+    }
+
+    internal static async Task<SmokeResult> DoctorAsync(string applicationRoot, CancellationToken token = default)
+    {
+        var scratch = Directory.CreateTempSubdirectory("TappyDoctor-");
+        try { return await CheckAsync(applicationRoot, scratch.FullName, token).ConfigureAwait(false); }
+        finally { scratch.Delete(recursive: true); }
+    }
+
+    internal static string Guidance(SmokeResult result)
+    {
+        var lines = new List<string>();
+        foreach (var check in result.Checks)
+        {
+            var (title, advice) = check.Name switch
+            {
+                "controller-registry" => ("Controller data", "Restore ControllerPacks from the matching build."),
+                "profile-round-trip" => ("Profile save and reload", "Check free space and write access to the temporary folder."),
+                "joyride-rehearsal" => ("Joyride zones and creative routing", "Check the installed Joyride components."),
+                "rehearsal-no-output" => ("Rehearsal suppression", "Keep output off. Resolve any profile failure and retry."),
+                _ => ("Tappy identity and readiness", "Resolve the failed checks or restore the complete matching build.")
+            };
+            lines.Add(check.Passed ? $"Passed · {title}" : $"Failed · {title}. {advice}");
+        }
+        lines.Add($"Simulated output events · {result.InjectedInputCount}");
+        return string.Join(Environment.NewLine, lines);
+    }
+
+    private static async Task<SmokeResult> CheckAsync(string applicationRoot, string? dataRoot, CancellationToken cancellationToken)
+    {
         var checks = new List<SmokeCheck>();
         var output = new CountingKeyboardOutput();
         try
         {
-            var dataRoot = Environment.GetEnvironmentVariable("TAPPY_SMOKE_DATA_ROOT");
+            cancellationToken.ThrowIfCancellationRequested();
             if (string.IsNullOrWhiteSpace(dataRoot) || !Path.IsPathFullyQualified(dataRoot))
             {
                 throw new InvalidOperationException("TAPPY_SMOKE_DATA_ROOT must be an isolated absolute directory.");
             }
 
             var fullDataRoot = Path.GetFullPath(dataRoot);
-            var applicationRoot = Path.GetFullPath(AppContext.BaseDirectory);
+            applicationRoot = Path.GetFullPath(applicationRoot);
             if (IsWithin(fullDataRoot, applicationRoot))
             {
                 throw new InvalidOperationException("Readiness smoke data cannot be written inside the published application directory.");
             }
 
-            var registryPassed = ValidateRuntimeData(applicationRoot);
-            checks.Add(new SmokeCheck("controller-registry", registryPassed));
+            var registryPassed = false;
+            try
+            {
+                registryPassed = ValidateRuntimeData(applicationRoot);
+                checks.Add(new SmokeCheck("controller-registry", registryPassed));
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or
+                InvalidOperationException or KeyNotFoundException or FormatException)
+            { checks.Add(new SmokeCheck("controller-registry", false, ex.GetType().Name)); }
 
             var (profilePassed, snapshot, identity, controlId) = await ProfileRoundTripAsync(
                 fullDataRoot, cancellationToken).ConfigureAwait(false);
@@ -53,7 +97,13 @@ public static class ReadinessSmokeRunner
             var rehearsalPassed = ExerciseRehearsal(snapshot, identity, controlId, output);
             checks.Add(new SmokeCheck("rehearsal-no-output", rehearsalPassed));
 
-            var doctorPassed = registryPassed && profilePassed && rehearsalPassed &&
+            var surface = new Tappy.Core.Joyride.Surface("900-1000=Boost", "Pad.Zone_Boost=Play");
+            surface.Apply("Pad", [], 0, 0);
+            var axisPassed = surface.Apply("Pad", [], 1, 10).Contains("Pad.Zone_Boost → Play");
+            var route = new Tappy.Core.Joyride.CreativeRoute("Doctor", 1, 7, "/level", 8000);
+            var joyridePassed = axisPassed && route.HighResolution(1).Fine.Data2 == 127 && route.Plan(0).Steps.Count == 2;
+            checks.Add(new SmokeCheck("joyride-rehearsal", joyridePassed));
+            var doctorPassed = joyridePassed && registryPassed && profilePassed && rehearsalPassed &&
                                output.InjectedInputCount == 0 &&
                                ProductIdentity.ProductName == "Tappy" &&
                                ProductIdentity.AppUserModelId == "TerkWerX.Tappy" &&
@@ -61,11 +111,11 @@ public static class ReadinessSmokeRunner
                                !ProductIdentity.SingleInstanceMutexName.Contains("Foot", StringComparison.OrdinalIgnoreCase);
             checks.Add(new SmokeCheck("tappy-doctor", doctorPassed));
         }
-        catch (Exception exception)
+        catch (Exception exception) when (exception is not OperationCanceledException)
         {
             var required = new[]
             {
-                "controller-registry", "profile-round-trip", "rehearsal-no-output", "tappy-doctor"
+                "controller-registry", "profile-round-trip", "rehearsal-no-output", "joyride-rehearsal", "tappy-doctor"
             };
             foreach (var name in required.Where(name => checks.All(check => check.Name != name)))
             {
@@ -75,27 +125,15 @@ public static class ReadinessSmokeRunner
 
         var ordered = new[]
         {
-            "controller-registry", "profile-round-trip", "rehearsal-no-output", "tappy-doctor"
+            "controller-registry", "profile-round-trip", "rehearsal-no-output", "joyride-rehearsal", "tappy-doctor"
         }.Select(name => checks.First(check => check.Name == name)).ToArray();
-        var result = new SmokeResult(
+        return new SmokeResult(
             1,
             "Tappy",
             Assembly.GetEntryAssembly()?.GetName().Version?.ToString(3) ?? "0.1.0",
             ordered.All(check => check.Passed),
             output.InjectedInputCount,
             ordered);
-
-        var resultDirectory = Path.GetDirectoryName(resultPath);
-        if (!string.IsNullOrWhiteSpace(resultDirectory))
-        {
-            Directory.CreateDirectory(resultDirectory);
-        }
-
-        await File.WriteAllTextAsync(
-            resultPath,
-            JsonSerializer.Serialize(result, JsonOptions),
-            cancellationToken).ConfigureAwait(false);
-        return result.Ready ? 0 : 1;
     }
 
     private static bool ValidateRuntimeData(string applicationRoot)
@@ -216,9 +254,9 @@ public static class ReadinessSmokeRunner
             InjectedInputCount += request.Keys.Count;
     }
 
-    private sealed record SmokeCheck(string Name, bool Passed, string? Detail = null);
+    internal sealed record SmokeCheck(string Name, bool Passed, string? Detail = null);
 
-    private sealed record SmokeResult(
+    internal sealed record SmokeResult(
         int SchemaVersion,
         string Product,
         string Version,

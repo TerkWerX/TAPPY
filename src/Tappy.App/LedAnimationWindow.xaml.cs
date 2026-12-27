@@ -34,6 +34,7 @@ public partial class LedAnimationWindow : Window
     private readonly ControllerTab _tab;
     private readonly LedAnimationEditorViewModel _viewModel;
     private readonly DispatcherTimer _autosaveTimer = new() { Interval = TimeSpan.FromMilliseconds(600) };
+    private bool _applicationClosing;
 
     public LedAnimationWindow(ControllerWorkspace workspace, ControllerTab tab)
     {
@@ -41,6 +42,7 @@ public partial class LedAnimationWindow : Window
         _tab = tab ?? throw new ArgumentNullException(nameof(tab));
         InitializeComponent();
         _viewModel = new LedAnimationEditorViewModel(LoadOrCreateLibrary(), workspace);
+        if (_workspace.AnimationLibrary?.LoadWarning is { } warning) { _viewModel.Status = warning; }
         _viewModel.Edited += (_, _) => { _autosaveTimer.Stop(); _autosaveTimer.Start(); };
         DataContext = _viewModel;
         _autosaveTimer.Tick += (_, _) => { _autosaveTimer.Stop(); PersistLibrary(); };
@@ -48,14 +50,34 @@ public partial class LedAnimationWindow : Window
         // device being confirmed/disconnected in another tab, so the
         // participant checkbox list has to track live workspace membership,
         // not just what was confirmed the moment the window opened.
-        _workspace.VisibleTabs.CollectionChanged += (_, _) => _viewModel.RefreshParticipantChoices();
+        _workspace.VisibleTabs.CollectionChanged += VisibleTabs_OnCollectionChanged;
+        Closing += (_, args) =>
+        {
+            _autosaveTimer.Stop();
+            if (_applicationClosing) { return; }
+            if (!PersistLibrary() && MessageBox.Show(this,
+                "The animation library was not saved. Choose No to keep your edits open and resolve the save problem. Close without saving?",
+                "Tappy — animation changes not saved", MessageBoxButton.YesNo, MessageBoxImage.Warning,
+                MessageBoxResult.No) != MessageBoxResult.Yes)
+            {
+                args.Cancel = true;
+            }
+        };
         Closed += (_, _) =>
         {
             _autosaveTimer.Stop();
-            PersistLibrary();
+            _workspace.VisibleTabs.CollectionChanged -= VisibleTabs_OnCollectionChanged;
             _workspace.AnimationPlayer.Stop();
         };
     }
+
+    private void VisibleTabs_OnCollectionChanged(object? sender, System.Collections.Specialized.NotifyCollectionChangedEventArgs args) =>
+        _viewModel.RefreshParticipantChoices();
+
+    // MainWindow already attempted this editor's save and either obtained a
+    // success or explicit permission to discard before reaching this point.
+    // Windows session ending instead preserves the recovery marker on failure.
+    internal void PrepareForApplicationClose() => _applicationClosing = true;
 
     private LedAnimationLibrary LoadOrCreateLibrary()
     {
@@ -95,21 +117,31 @@ public partial class LedAnimationWindow : Window
         return animation;
     }
 
-    private void PersistLibrary()
+    internal bool PersistLibrary()
     {
         if (_workspace.AnimationLibrary is not { } store)
         {
-            return;
+            return true;
         }
 
-        foreach (var animation in _viewModel.Library) { animation.Normalize(); }
-        var library = new LedAnimationLibrary
+        try
         {
-            Animations = [.. _viewModel.Library],
-            LastOpenAnimationId = _viewModel.Current?.Id,
-        };
-        library.Normalize();
-        store.Save(new LedAnimationLibrarySnapshot(library));
+            foreach (var animation in _viewModel.Library) { animation.Normalize(); }
+            var library = new LedAnimationLibrary
+            {
+                Animations = [.. _viewModel.Library],
+                LastOpenAnimationId = _viewModel.Current?.Id,
+            };
+            library.Normalize();
+            store.Save(new LedAnimationLibrarySnapshot(library));
+            _viewModel.Status = "Animation library saved.";
+            return true;
+        }
+        catch (Exception exception) when (exception is IOException or InvalidDataException or UnauthorizedAccessException or InvalidOperationException or System.Text.Json.JsonException)
+        {
+            _viewModel.Status = "Animation library not saved. Your edits remain open; check free space, folder access, and the library recovery warning before closing.";
+            return false;
+        }
     }
 
     private void Play_OnClick(object sender, RoutedEventArgs e)

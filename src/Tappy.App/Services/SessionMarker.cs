@@ -19,7 +19,8 @@ public sealed class SessionMarker
         {
             try
             {
-                previous = JsonSerializer.Deserialize<PreviousSession>(File.ReadAllText(_path));
+                previous = JsonSerializer.Deserialize<PreviousSession>(File.ReadAllText(_path))
+                    ?? new PreviousSession(0, DateTimeOffset.MinValue, "Unreadable recovery marker");
             }
             catch
             {
@@ -27,7 +28,8 @@ public sealed class SessionMarker
             }
         }
 
-        var current = new PreviousSession(Environment.ProcessId, DateTimeOffset.UtcNow, "0.1.0");
+        var version = typeof(SessionMarker).Assembly.GetName().Version?.ToString(3) ?? "unknown";
+        var current = new PreviousSession(Environment.ProcessId, DateTimeOffset.UtcNow, version);
         File.WriteAllText(_path, JsonSerializer.Serialize(current));
         return previous;
     }

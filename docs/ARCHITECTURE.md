@@ -142,26 +142,40 @@ Contains immutable/snapshot-oriented models and deterministic engines:
 ### `Tappy.App`
 
 The WPF shell explicitly composes the keyboard, G13, and MIDI providers, displays source
-truth prominently, lets the user choose/identify/confirm one device, renders a
+truth prominently, lets the user choose/identify/confirm each device in independent
+controller tabs, renders a
 data-driven key grid, drains visual transitions in order, provides
 mapping and Rehearsal controls, and preserves mouse-accessible emergency recovery.
 The assignment editor builds and reorders keyboard, text, delay, mouse, program,
-PowerShell, MIDI, and OSC steps without producing output while it is open.
+PowerShell, MIDI, and OSC steps without producing output while it is open. Existing
+steps can be reopened and edited without replacing the whole assignment. Bank
+commands may target the source controller or another confirmed tab; consuming
+same-controller combinations have their own assignment tiles.
 The visual buffer preserves press/release ordering, compacts only after a bounded
 backlog, and keeps physical `IsPressed` state separate from a minimum-duration
 illumination pulse so a quick tap is visible without delaying input or output.
 For the exact G13 identity and exact-name APC MINI v1 model, each photo hotspot
 references the same `ControlTileViewModel` used by the assignment grid. Grid
 selection and physical input illumination therefore cannot drift, while each photo
-remains non-interactive and simultaneous held controls can glow together. The G13
-uses its verified cropped owner photograph coordinate space; the APC visual uses a
-separate square coordinate space selected dynamically with the model. Unknown
+remains non-interactive and simultaneous held controls can glow together. Exact
+Targus, Microsoft Number Pad, Tartarus, and Fire models also have reviewed physical
+layouts and photo coordinates. Faders/encoders use model-specific animated
+indicators and saved calibration. Unknown
 identities receive no photo rather than guessed artwork.
 During identification it marks WPF key events handled so the candidate press cannot
 activate Tappy's own focused controls; this is local UI protection, not system-wide
 suppression of the original key.
 The UI never mutates the live profile while it is being serialized: it publishes a
 new immutable snapshot to the engine and store.
+
+First use remains an explicit identify/confirm flow. Remembered recovery is a
+separate identity-checked path: restart/USB reconnect restores only a previously
+confirmed stable identity, waits for neutral input, and leaves macro output in
+Rehearsal. Sleep recovery may restore the previous mode after unlock/resume and
+neutral-state checks. Emergency stop, provider/output faults, ambiguous identity,
+or a protected typing keyboard prevent recovery. See `RememberedReconnectTests`,
+`SleepResumeTests`, and `TypingKeyboardProtectionTests`; these are software
+contracts, not universal physical reconnect evidence.
 
 ### Evidence tools
 
@@ -227,10 +241,14 @@ provider publishes raw X/Y through a provider-specific event and maps conservati
 thresholds to four discrete direction controls. Generic analog profile values,
 deadzones, and user-configurable thresholds remain future schema work. Generic
 learned raw-HID buttons, generic encoders, and joystick providers still require their
-own identity, selection, UI, and test integration. MIDI absolute-value transforms,
-velocity thresholds, SysEx, clock, and device LED feedback require a future profile
-schema; the current CC direction controls intentionally preserve discrete mapping
-semantics. Support packs remain data-only and never load code.
+own identity, selection, UI, and test integration. Generic MIDI absolute-value
+mapping, velocity thresholds, SysEx input, and clock remain future work. Raw values
+already drive model-specific visual faders/encoders and user calibration; CC
+direction assignments retain discrete mapping semantics. Output SysEx supports
+Fire RGB/OLED, and explicit model-specific adapters handle APC MINI palettes,
+Tartarus bank indicators, and exact-target G13 whole-device RGB. These do not imply
+generic vendor lighting support. Signed data-only support-pack installation is
+still planned; the shipped registry/trust fixtures do not implement it.
 
 ## Reuse provenance
 

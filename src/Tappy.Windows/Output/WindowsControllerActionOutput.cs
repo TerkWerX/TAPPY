@@ -18,7 +18,54 @@ public sealed class WindowsControllerActionOutput : IControllerActionOutput, IDi
     private readonly Func<int, CancellationToken, Task> _delay;
     private readonly Dictionary<MidiNoteId, HashSet<ActiveExecution>> _midiOwners = [];
     private readonly UdpClient _osc = new();
+    public static volatile bool ProtectFocus;
+    public enum Retrigger { Allow, Ignore, Restart, QueueOne }
+    public static volatile Retrigger Policy;
+    internal Retrigger? PolicyOverride { get; init; }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern IntPtr GetForegroundWindow();
+
+    internal Action<ProcessStartInfo>? Launch { get; init; }
+
+    private static void StartProgram(ProcessStartInfo info)
+    {
+        using var process = Process.Start(info) ??
+            throw new InvalidOperationException("Windows could not start the requested action.");
+    }
+    private readonly Dictionary<string, int> _mouseOwners = new(StringComparer.Ordinal);
+    internal Action<string, bool, ulong> MouseTransition { get; init; } = (button, pressed, marker) =>
+    {
+        var (down, up, data) = MouseButtonFlags(button);
+        SendMouse(pressed ? down : up, data, 0, 0, marker);
+    };
+    internal int MaximumWorkers { get; init; } = 64;
+    internal int TransitionsPerSecond { get; init; } = SequenceLimits.TransitionsPerSecond;
+    private readonly Queue<long> _traffic = new();
     private int _disposed;
+
+    private async Task ReserveAsync(int units, CancellationToken token)
+    {
+        if (units == 0) { return; }
+        if (units > TransitionsPerSecond) { throw new InvalidOperationException("Action exceeds the sequence budget."); }
+        while (true)
+        {
+            token.ThrowIfCancellationRequested();
+            int wait;
+            lock (_traffic)
+            {
+                long now = Environment.TickCount64;
+                while (_traffic.TryPeek(out var first) && now - first >= 1000) { _traffic.Dequeue(); }
+                if (_traffic.Count + units <= TransitionsPerSecond)
+                {
+                    for (var i = 0; i < units; i++) { _traffic.Enqueue(now); }
+                    return;
+                }
+                wait = (int)(1000 - (now - _traffic.Peek()));
+            }
+            await Task.Delay(wait, token).ConfigureAwait(false);
+        }
+    }
 
     public WindowsControllerActionOutput(IKeyboardOutput? keyboard = null, IMidiOutput? midi = null)
         : this(keyboard, midi, Task.Delay)
@@ -30,11 +77,23 @@ public sealed class WindowsControllerActionOutput : IControllerActionOutput, IDi
     {
         _keyboard = keyboard as OwnedKeyboardOutput ??
                     new OwnedKeyboardOutput(keyboard ?? new SendInputKeyboardOutput());
-        _midi = midi ?? new WinMmMidiOutput();
+        _midi = midi ?? new SequenceMidiOutput(() => new WinMmMidiOutput());
         _delay = delay ?? throw new ArgumentNullException(nameof(delay));
     }
 
     public event EventHandler<ControllerActionOutputFault>? Faulted;
+
+    internal bool HasPendingOwnership
+    {
+        get
+        {
+            lock (_dispatchGate)
+            {
+                // Executions stay registered until their last owned keyboard key is released.
+                return !_active.IsEmpty || _mouseOwners.Count != 0 || _midiOwners.Count != 0;
+            }
+        }
+    }
 
     internal Task CurrentExecutionsCompletion
     {
@@ -50,7 +109,8 @@ public sealed class WindowsControllerActionOutput : IControllerActionOutput, IDi
     public bool Start(ControllerActionOutputRequest request)
     {
         ArgumentNullException.ThrowIfNull(request);
-        if (request.InjectionMarker != InjectedInputMarker.Value || request.Sequence.IsEmpty)
+        if (request.InjectionMarker != InjectedInputMarker.Value || request.Sequence.IsEmpty ||
+            SequenceLimits.Validate(request.Sequence.Mode, request.Sequence.Steps.Select(s => (s.Type, s.DurationMs, s.Value.Length))) is not null)
         {
             return false;
         }
@@ -77,7 +137,37 @@ public sealed class WindowsControllerActionOutput : IControllerActionOutput, IDi
                 return false;
             }
 
-            var execution = new ActiveExecution(this, request);
+            Task? predecessor = null;
+            var policy = PolicyOverride ?? Policy;
+            if (policy != Retrigger.Allow && request.Control.Length > 0 &&
+                !request.OwnerId.EndsWith(":release", StringComparison.Ordinal))
+            {
+                var matches = _active.Values.Distinct().Where(x =>
+                    !x.Stopped && x.Request.ScopeId == request.ScopeId && x.Request.Control == request.Control &&
+                    x.Request.Layer == request.Layer).ToArray();
+                if (matches.Length > 0)
+                {
+                    if (matches.Length != 1 || policy == Retrigger.Ignore || request.RetainMidiUntilFollowUp ||
+                        request.Sequence.Mode != ControllerActionSequenceMode.RunOnce ||
+                        matches[0].Request.RetainMidiUntilFollowUp || matches[0].Request.Sequence.Mode != ControllerActionSequenceMode.RunOnce)
+                        throw new SequenceCapacityException();
+                    var previous = matches[0];
+                    predecessor = previous.Completion.Task;
+                    if (policy == Retrigger.Restart)
+                    {
+                        previous.Stopped = true;
+                        var released = previous.ReleaseHeldLocked();
+                        _ = Task.Run(previous.Cancel);
+                        if (!released) return false;
+                    }
+                }
+            }
+            // Follow-ups above reuse their existing worker and must always be admitted.
+            if (_active.Values.Distinct().Count() >= MaximumWorkers)
+            {
+                throw new SequenceCapacityException();
+            }
+            var execution = new ActiveExecution(this, request) { Predecessor = predecessor };
             if (!_active.TryAdd(request.OwnerId, execution))
             {
                 execution.Dispose();
@@ -169,11 +259,13 @@ public sealed class WindowsControllerActionOutput : IControllerActionOutput, IDi
         Exception? failure = null;
         try
         {
+            if (execution.Predecessor != null) await execution.Predecessor.WaitAsync(execution.Token).ConfigureAwait(false);
+            execution.Token.ThrowIfCancellationRequested();
             var sequence = execution.Request.Sequence;
             switch (sequence.Mode)
             {
                 case ControllerActionSequenceMode.RepeatWhileHeld:
-                    execution.CancelAfter(TimeSpan.FromSeconds(20));
+                    execution.CancelAfter(TimeSpan.FromMilliseconds(SequenceLimits.RepeatMilliseconds));
                     do
                     {
                         await ExecuteStepsAsync(execution).ConfigureAwait(false);
@@ -253,11 +345,21 @@ public sealed class WindowsControllerActionOutput : IControllerActionOutput, IDi
         }
 
         using var duration = CancellationTokenSource.CreateLinkedTokenSource(execution.Token);
-        duration.CancelAfter(TimeSpan.FromSeconds(30));
+        duration.CancelAfter(TimeSpan.FromMilliseconds(SequenceLimits.PassMilliseconds));
         foreach (var step in steps)
         {
-            duration.Token.ThrowIfCancellationRequested();
-            await ExecuteStepAsync(execution, step, duration.Token).ConfigureAwait(false);
+            try
+            {
+                duration.Token.ThrowIfCancellationRequested();
+                execution.ThrowIfStoppedLocked();
+                await ExecuteStepAsync(execution, step, duration.Token).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (duration.IsCancellationRequested && !execution.Token.IsCancellationRequested)
+            {
+                // Stop the entire lifetime, including queued continuations. Cleanup still reports failed releases.
+                execution.Cancel();
+                throw;
+            }
         }
     }
 
@@ -266,6 +368,16 @@ public sealed class WindowsControllerActionOutput : IControllerActionOutput, IDi
         ControllerActionStepSnapshot step,
         CancellationToken cancellationToken)
     {
+        var cost = step.Type switch
+        {
+            ControllerActionStepType.Delay or ControllerActionStepType.Text or ControllerActionStepType.KeyUp => 0,
+            ControllerActionStepType.KeyboardChord => step.Keys.Count * 2,
+            ControllerActionStepType.KeyDown => step.Keys.Count,
+            ControllerActionStepType.MouseButton => step.Value.TrimEnd().EndsWith("up", StringComparison.OrdinalIgnoreCase) ? 0 : 2,
+            ControllerActionStepType.Midi when execution.IsOwnedRelease(step) => 0,
+            _ => 1
+        };
+        await ReserveAsync(cost, cancellationToken).ConfigureAwait(false);
         var owner = execution.OwnerId;
         var keyboardRequest = new KeyboardOutputRequest(
             owner, step.Keys, execution.Request.InjectionMarker, execution.Request.Ancestry);
@@ -294,7 +406,10 @@ public sealed class WindowsControllerActionOutput : IControllerActionOutput, IDi
                 execution.KeyUp(keyboardRequest);
                 break;
             case ControllerActionStepType.Text:
-                SendText(execution, step.Value);
+                var text = step.Target == "Tappy.Text.Context.v1"
+                    ? ControllerActionOutputRequest.ExpandContext(step.Value, execution.Request.Control, execution.Request.Layer)
+                    : step.Value;
+                await SendTextAsync(execution, text, cancellationToken).ConfigureAwait(false);
                 break;
             case ControllerActionStepType.Delay:
                 await _delay(Math.Clamp(step.DurationMs, 1, 600_000), cancellationToken)
@@ -315,10 +430,20 @@ public sealed class WindowsControllerActionOutput : IControllerActionOutput, IDi
                     unchecked((uint)step.Amount), 0, 0, execution.Request.InjectionMarker));
                 break;
             case ControllerActionStepType.LaunchProgram:
-                Dispatch(execution, () => LaunchProgram(step));
-                break;
             case ControllerActionStepType.PowerShellCommand:
-                Dispatch(execution, () => LaunchPowerShell(step));
+                // Preparation can block on a network path. Commit under the gate,
+                // then allow emergency releases during an irrevocable OS launch.
+                var info = step.Type == ControllerActionStepType.LaunchProgram
+                    ? BuildProgramStartInfo(step) : BuildPowerShellStartInfo(step);
+                lock (_dispatchGate)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    execution.ThrowIfStoppedLocked();
+                }
+                if (Launch != null) Launch(info);
+                else if (step.Type == ControllerActionStepType.PowerShellCommand)
+                    await ShellResult.RunAsync(info, cancellationToken).ConfigureAwait(false);
+                else StartProgram(info);
                 break;
             case ControllerActionStepType.Midi:
                 execution.SendMidi(step);
@@ -331,7 +456,7 @@ public sealed class WindowsControllerActionOutput : IControllerActionOutput, IDi
         }
     }
 
-    private static void LaunchProgram(ControllerActionStepSnapshot step)
+    private static ProcessStartInfo BuildProgramStartInfo(ControllerActionStepSnapshot step)
     {
         var path = Environment.ExpandEnvironmentVariables(step.Value.Trim());
         if (string.IsNullOrWhiteSpace(path))
@@ -356,10 +481,7 @@ public sealed class WindowsControllerActionOutput : IControllerActionOutput, IDi
             info.WorkingDirectory = workingDirectory;
         }
 
-        if (Process.Start(info) is null)
-        {
-            throw new InvalidOperationException("Windows could not launch the requested program or document.");
-        }
+        return info;
     }
 
     public static ProcessStartInfo BuildPowerShellStartInfo(ControllerActionStepSnapshot step)
@@ -401,14 +523,6 @@ public sealed class WindowsControllerActionOutput : IControllerActionOutput, IDi
         return result;
     }
 
-    private static void LaunchPowerShell(ControllerActionStepSnapshot step)
-    {
-        if (Process.Start(BuildPowerShellStartInfo(step)) is null)
-        {
-            throw new InvalidOperationException("Windows could not start PowerShell.");
-        }
-    }
-
     private async Task SendOscAsync(ActiveExecution execution, ControllerActionStepSnapshot step, CancellationToken cancellationToken)
     {
         var packet = OscPacketBuilder.Build(step.Value, step.Arguments);
@@ -422,11 +536,12 @@ public sealed class WindowsControllerActionOutput : IControllerActionOutput, IDi
         Dispatch(execution, cancellationToken, () => _osc.Send(packet, endpoint));
     }
 
-    private void SendText(ActiveExecution execution, string text)
+    private async Task SendTextAsync(ActiveExecution execution, string text, CancellationToken token)
     {
         foreach (var character in text)
         {
-            Dispatch(execution, () => SendNative([
+            await ReserveAsync(2, token).ConfigureAwait(false);
+            Dispatch(execution, token, () => SendNative([
                 NativeInput.Unicode(character, false, execution.Request.InjectionMarker),
                 NativeInput.Unicode(character, true, execution.Request.InjectionMarker)
             ]));
@@ -480,6 +595,7 @@ public sealed class WindowsControllerActionOutput : IControllerActionOutput, IDi
         internal ActiveExecution(WindowsControllerActionOutput owner, ControllerActionOutputRequest request)
         {
             _owner = owner;
+            if (ProtectFocus) _foreground = GetForegroundWindow();
             Request = request;
             OwnerId = request.OwnerId;
             Token = _cancellation.Token;
@@ -488,6 +604,7 @@ public sealed class WindowsControllerActionOutput : IControllerActionOutput, IDi
         internal string OwnerId { get; }
         internal ControllerActionOutputRequest Request { get; set; }
         internal CancellationToken Token { get; }
+        internal Task? Predecessor { get; init; }
         internal bool Stopped { get; set; }
         internal bool WorkerFinished { get; set; }
         internal TaskCompletionSource<ControllerActionOutputRequest> FollowUp { get; } =
@@ -500,8 +617,11 @@ public sealed class WindowsControllerActionOutput : IControllerActionOutput, IDi
             request.ScopeId.Equals(Request.ScopeId, StringComparison.Ordinal) &&
             FollowUp.TrySetResult(request);
 
+        private readonly IntPtr? _foreground;
         internal void ThrowIfStoppedLocked()
         {
+            if (_foreground is { } window && (window == IntPtr.Zero || GetForegroundWindow() != window))
+                throw new InvalidOperationException("Window changed. Remaining macro steps cancelled.");
             if (Stopped)
             {
                 throw new OperationCanceledException(Token);
@@ -534,38 +654,53 @@ public sealed class WindowsControllerActionOutput : IControllerActionOutput, IDi
 
         internal void Mouse(string description)
         {
-            var normalized = (description ?? string.Empty).Trim().ToLowerInvariant();
-            var button = normalized.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? "left";
-            var (down, up, data) = MouseButtonFlags(button);
+            var normalized = description.Replace(" ", string.Empty, StringComparison.Ordinal).ToLowerInvariant();
+            var button = normalized switch
+            {
+                var x when x.EndsWith("click", StringComparison.Ordinal) => x[..^5],
+                var x when x.EndsWith("down", StringComparison.Ordinal) => x[..^4],
+                var x when x.EndsWith("up", StringComparison.Ordinal) => x[..^2],
+                _ => normalized
+            };
+            if (button is not ("left" or "right" or "middle" or "x1" or "x2"))
+            {
+                throw new InvalidOperationException("Unknown mouse button.");
+            }
             if (normalized.EndsWith("up", StringComparison.Ordinal))
             {
-                lock (_owner._dispatchGate)
+                lock (_owner._dispatchGate) { ReleaseMouseLocked(button); }
+                return;
+            }
+            _owner.Dispatch(this, () =>
+            {
+                if (!_heldMouseButtons.Add(button)) { return; }
+                var count = _owner._mouseOwners.GetValueOrDefault(button);
+                _owner._mouseOwners[button] = count + 1;
+                if (count == 0)
+                {
+                    _owner.MouseTransition(button, true, Request.InjectionMarker);
+                }
+                // Even a click owns its accepted down until its up succeeds.
+                if (!normalized.EndsWith("down", StringComparison.Ordinal) &&
+                    Request.Sequence.Mode != ControllerActionSequenceMode.WhileHeld)
                 {
                     ReleaseMouseLocked(button);
                 }
-            }
-            else if (normalized.EndsWith("down", StringComparison.Ordinal) ||
-                     Request.Sequence.Mode == ControllerActionSequenceMode.WhileHeld)
-            {
-                _owner.Dispatch(this, () =>
-                {
-                    if (_heldMouseButtons.Add(button))
-                    {
-                        SendMouse(down, data, 0, 0, Request.InjectionMarker);
-                    }
-                });
-            }
-            else
-            {
-                _owner.Dispatch(this, () => SendNative([
-                        NativeInput.Mouse(down, data, 0, 0, Request.InjectionMarker),
-                        NativeInput.Mouse(up, data, 0, 0, Request.InjectionMarker)
-                    ]));
-            }
+            });
+        }
+
+        internal bool IsOwnedRelease(ControllerActionStepSnapshot step)
+        {
+            if (step.Arguments == "Tappy.Pickup.v1") return false;
+            var message = MidiMessageParser.Parse(step.Value);
+            if (message.IsNoteOn || message.Kind is not (MidiShortMessageKind.NoteOff or MidiShortMessageKind.NoteOn))
+            { return false; }
+            lock (_owner._dispatchGate) { return _heldMidi.ContainsKey(MidiNoteId.Create(step.Target, message)); }
         }
 
         internal void SendMidi(ControllerActionStepSnapshot step)
         {
+            if (step.Arguments == "Tappy.Pickup.v1") return;
             var message = MidiMessageParser.Parse(step.Value);
             _owner.Dispatch(this, () =>
             {
@@ -678,8 +813,13 @@ public sealed class WindowsControllerActionOutput : IControllerActionOutput, IDi
         {
             if (_heldMouseButtons.Contains(button))
             {
-                var (_, up, data) = MouseButtonFlags(button);
-                SendMouse(up, data, 0, 0, Request.InjectionMarker);
+                var count = _owner._mouseOwners[button];
+                if (count == 1)
+                {
+                    _owner.MouseTransition(button, false, Request.InjectionMarker);
+                    _owner._mouseOwners.Remove(button);
+                }
+                else { _owner._mouseOwners[button] = count - 1; }
                 _heldMouseButtons.Remove(button);
             }
         }

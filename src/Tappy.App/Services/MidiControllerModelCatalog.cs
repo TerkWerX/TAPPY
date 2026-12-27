@@ -45,6 +45,9 @@ public static partial class MidiControllerModelCatalog
     private static readonly MidiControllerModelDefinition AkaiApcMiniV1 = CreateAkaiApcMiniV1();
     private static readonly MidiControllerModelDefinition AkaiFireV1 = CreateAkaiFireV1();
 
+    internal static ControllerLayoutDefinition OfflineLayout(bool fire) =>
+        (fire ? AkaiFireV1 : AkaiApcMiniV1).Layout.Clone();
+
     public static MidiControllerModelDefinition? Find(string? providerId, string? displayName)
     {
         if (!string.Equals(providerId, WinMmMidiInputProvider.ProviderId, StringComparison.Ordinal) ||

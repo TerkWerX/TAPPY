@@ -60,9 +60,15 @@ cleanup, and every runtime assertion passed with zero unexpected, duplicate,
 unbalanced, disconnect, provider-fault, or lifecycle events. The aggregate record's
 SHA-256 is `54CE558B9180D541E647D745C214CA778882D0B8C03815B7ED751AB7EE023A86`.
 The input record is input-functional only. A separate mapped-output record now
-proves one G1-to-F24 hold-until-release path through the real application, but
-pass-through, hardware repeat, reconnect, unplug-while-held, latency, and full
-Controller Passport work remain, so the device is not yet Functional or Verified.
+proves one G1-to-F24 hold-until-release path through the real application. Later
+September 17 normal-output and held-unplug records in the September 16 test-build
+folder also passed. The accompanying attended TESTBED notes identify G13/G1 and
+explicitly confirm automatic reconnect in Rehearsal and Emergency-stop revocation
+of reconnect. These are completed checks, not pending work; see the
+[hardware evidence index](HARDWARE_EVIDENCE_INDEX.md). The output-only JSON has no
+intrinsic source attribution, so retain the attended notes alongside it. Broader
+pass-through, hardware-repeat, latency and full Controller Passport evidence is
+not established by these narrow checks, and no whole-model tier is promoted.
 
 The finite Output Witness includes a `controller-basic` scenario designed for
 vendor-HID and MIDI controls that do not emit an ordinary console source key. It
@@ -83,8 +89,8 @@ the owner's protected G910 rather than the G13. Tappy removed that path. The own
 then confirmed that the exact-interface `0x07` implementation changed the physical
 G13 to purple and left the G910 under its normal lighting control. This proves the
 targeting correction and single-zone RGB report on the attached unit, but does not
-replace the remaining finite input/output, reconnect, cleanup, and pass-through
-evidence.
+replace other scenarios. Subsequent finite input/output, held-unplug and reconnect
+passes are credited separately above; the lighting result does not prove them.
 
 The finite verifier and its safeguards are described in
 [`HARDWARE_TEST_STATION.md`](HARDWARE_TEST_STATION.md). Its passing narrow record does

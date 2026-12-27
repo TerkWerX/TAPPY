@@ -134,4 +134,84 @@ public sealed class AtomicProfileStoreTests
         await Assert.ThrowsAsync<ArgumentException>(() =>
             store.SaveAsync(unsafeId, new TappyProfile { Name = "Unsafe" }));
     }
+
+    [Fact]
+    public async Task Recovery_UnchangedSavesRetainPreviousVersion()
+    {
+        using var directory = new TemporaryDirectory();
+        var store = new AtomicProfileStore(directory.Path);
+        await store.SaveAsync("slot", new TappyProfile { Name = "first" });
+        await store.SaveAsync("slot", new TappyProfile { Name = "second" });
+        await store.SaveAsync("slot", new TappyProfile { Name = "second" });
+        File.Delete(store.GetProfilePath("slot"));
+        Assert.Equal("first", (await store.LoadAsync("slot")).Name);
+    }
+
+    [Fact]
+    public async Task Recovery_InterruptedReplaceLeavesCommittedPrimaryAndReleasesLock()
+    {
+        using var directory = new TemporaryDirectory();
+        var interrupt = false;
+        var store = new AtomicProfileStore(directory.Path)
+        {
+            BeforeCommit = () => { if (interrupt) { throw new IOException("Interrupted"); } }
+        };
+        await store.SaveAsync("slot", new TappyProfile { Name = "committed" });
+        interrupt = true;
+        await Assert.ThrowsAsync<IOException>(() => store.SaveAsync("slot", new TappyProfile { Name = "pending" }));
+        Assert.Equal("committed", (await store.LoadAsync("slot").WaitAsync(TimeSpan.FromSeconds(3))).Name);
+        Assert.Empty(Directory.GetFiles(directory.Path, "*.tmp", SearchOption.AllDirectories));
+        interrupt = false;
+        await store.SaveAsync("slot", new TappyProfile { Name = "retry" });
+        Assert.Equal("retry", (await store.LoadAsync("slot")).Name);
+    }
+
+    [Fact]
+    public async Task Recovery_SkipsBrokenHistoryAndUncommittedFiles()
+    {
+        using var directory = new TemporaryDirectory();
+        var store = new AtomicProfileStore(directory.Path);
+        foreach (var name in new[] { "first", "second", "third" })
+        { await store.SaveAsync("slot", new TappyProfile { Name = name }); }
+        var newest = Directory.GetFiles(directory.Path, "*.version", SearchOption.AllDirectories).OrderDescending().First();
+        File.Copy(store.GetProfilePath("slot"), newest + ".tmp");
+        foreach (var path in new[] { newest, store.GetProfilePath("slot"), store.GetLastKnownGoodPath("slot") })
+        { File.WriteAllText(path, "{"); }
+        var restored = await store.LoadWithRecoveryAsync("slot");
+        Assert.Equal(ProfileRecoveryState.History, restored.RecoveryState);
+        Assert.Equal("first", restored.Snapshot.Name);
+        Assert.Equal(2, Directory.GetFiles(Path.Combine(directory.Path, "quarantine")).Length);
+        await store.SaveAsync("slot", restored.Snapshot);
+        Assert.Equal(ProfileRecoveryState.Primary, (await store.LoadWithRecoveryAsync("slot")).RecoveryState);
+    }
+
+    [Fact]
+    public async Task Recovery_DamagedPrimaryCannotReplaceHealthyBackup()
+    {
+        using var directory = new TemporaryDirectory();
+        var store = new AtomicProfileStore(directory.Path);
+        await store.SaveAsync("slot", new TappyProfile { Name = "safe" });
+        File.WriteAllText(store.GetProfilePath("slot"), "{");
+        await Assert.ThrowsAsync<InvalidDataException>(() => store.SaveAsync("slot", new TappyProfile()));
+        Assert.Equal("safe", (await store.LoadAsync("slot")).Name);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Recovery_FutureSchemaSurvivesEvenIfItsStructureChanged(bool backup)
+    {
+        using var directory = new TemporaryDirectory();
+        var store = new AtomicProfileStore(directory.Path);
+        await store.SaveAsync("slot", new TappyProfile { Name = "old" });
+        var path = backup ? store.GetLastKnownGoodPath("slot") : store.GetProfilePath("slot");
+        const string future = """{"controllers":"unknown type","schemaVersion":999}""";
+        File.WriteAllText(path, future);
+        await Assert.ThrowsAsync<InvalidDataException>(() => store.SaveAsync("slot", new TappyProfile()));
+        if (backup) { File.Delete(store.GetProfilePath("slot")); }
+        var error = await Assert.ThrowsAsync<InvalidDataException>(() => store.LoadAsync("slot"));
+        Assert.Contains("999", error.Message);
+        Assert.Equal(future, File.ReadAllText(path));
+        Assert.False(Directory.Exists(Path.Combine(directory.Path, "quarantine")));
+    }
 }

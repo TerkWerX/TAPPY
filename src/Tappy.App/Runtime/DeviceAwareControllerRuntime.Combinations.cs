@@ -34,8 +34,8 @@ public sealed partial class DeviceAwareControllerRuntime
             if (!controller.Combinations.Any(c => c.ControlId == combination.ControlId)) { controller.Combinations.Add(combination); }
             EnsureCombinationTiles(controller);
             foreach (var combo in controller.Combinations) { _observedControls.Add(combo.ControlId); _controlLabels[combo.ControlId] = combo.Name; }
-            if (!RecordCleanupResultLocked(_engine.SetProfile(_editableProfile.CreateSnapshot())))
-            { _isRehearsal = true; _engine.SetRehearsalMode(true); return RuntimeOperation.Failed("The combination was created, but output cleanup needs attention. Restart Tappy before enabling output."); }
+            if (!RecordCleanupResultLocked(OutputOwnership.SetProfile(_editableProfile.CreateSnapshot())))
+            { _isRehearsal = true; RecordCleanupResultLocked(OutputOwnership.SetRehearsalMode(true)); return RuntimeOperation.Failed("The combination was created, but output cleanup needs attention. Restart Tappy before enabling output."); }
             _engine.ConnectController(controller.Identity);
             updates = CreateControlUpdatesLocked(controller, isSnapshot: true);
         }
@@ -58,8 +58,8 @@ public sealed partial class DeviceAwareControllerRuntime
             foreach (var layer in controller.Layers) { layer.Bindings.RemoveAll(b => b.ControlId == id); }
             foreach (var row in controller.Layout.Rows) { row.Controls.RemoveAll(c => c.ControlId == id); }
             _observedControls.Remove(id); _controlLabels.Remove(id);
-            if (!RecordCleanupResultLocked(_engine.SetProfile(_editableProfile.CreateSnapshot())))
-            { _isRehearsal = true; _engine.SetRehearsalMode(true); return RuntimeOperation.Failed("Combination removed, but output cleanup needs attention. Restart Tappy before enabling output."); }
+            if (!RecordCleanupResultLocked(OutputOwnership.SetProfile(_editableProfile.CreateSnapshot())))
+            { _isRehearsal = true; RecordCleanupResultLocked(OutputOwnership.SetRehearsalMode(true)); return RuntimeOperation.Failed("Combination removed, but output cleanup needs attention. Restart Tappy before enabling output."); }
             _engine.ConnectController(controller.Identity);
             updates = CreateControlUpdatesLocked(controller, isSnapshot: true);
         }

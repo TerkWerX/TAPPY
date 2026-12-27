@@ -4,6 +4,15 @@ namespace Tappy.App.ViewModels;
 
 public sealed partial class MainViewModel
 {
+    private async Task<RuntimeOperation> SaveCombinationAsync()
+    {
+        try { return await _runtime.SaveProfileAsync().ConfigureAwait(true); }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            return RuntimeOperation.Failed($"Combination changed in memory only. Retry Save profile before exiting. {error.Message}");
+        }
+    }
+
     public bool SelectedIsCombination => _selectedControl?.ControlId.StartsWith("combination:", StringComparison.Ordinal) == true;
     public string[] CheckedControlIds() => Controls.Where(c => c.IsGroupSelected).Select(c => c.ControlId).ToArray();
 
@@ -13,7 +22,7 @@ public sealed partial class MainViewModel
         if (result.Succeeded)
         {
             ClearGroupSelection();
-            var saved = await _runtime.SaveProfileAsync().ConfigureAwait(true);
+            var saved = await SaveCombinationAsync().ConfigureAwait(true);
             if (!saved.Succeeded) { result = saved; }
         }
         MappingStatus = result.Message;
@@ -36,7 +45,7 @@ public sealed partial class MainViewModel
             Raise(nameof(CanAssignSelectedControl)); Raise(nameof(AssignmentEditorButtonLabel));
             Raise(nameof(GroupSelectedCount)); Raise(nameof(GroupSelectionLabel));
             RecalculateLayoutSurface();
-            var saved = await _runtime.SaveProfileAsync().ConfigureAwait(true);
+            var saved = await SaveCombinationAsync().ConfigureAwait(true);
             if (!saved.Succeeded) { result = saved; }
         }
         MappingStatus = result.Message;

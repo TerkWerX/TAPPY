@@ -9,6 +9,7 @@ namespace Tappy.Core.Execution;
 
 public sealed class MappingEngineOptions
 {
+    public Func<string, string?>? SceneBank { get; init; }
     public ulong SelfInjectionMarker { get; init; }
     public int MaximumAncestryDepth { get; init; } = 8;
     public int MaximumOutputTransitionsPerWindow { get; init; } = 200;
@@ -81,8 +82,71 @@ public readonly record struct OutputCleanupResult(
     int ActivePressCount,
     bool OutputReleaseSucceeded);
 
-public sealed partial class MappingEngine
+public sealed partial class MappingEngine : IOutputOwnership
 {
+    private readonly Dictionary<(ControllerSessionId Session, string Bank, string Control, string Port, string Value), int> _pickup = [];
+    private readonly Dictionary<ControllerSessionId, string> _pickupBank = [];
+
+    private ControllerActionSequenceSnapshot Pickup(ControllerSessionId session, string layer, ControlSignal signal, ControllerActionSequenceSnapshot original)
+    {
+        if (_pickupBank.GetValueOrDefault(session) != layer)
+        {
+            ResetPickup(session);
+            _pickupBank[session] = layer;
+        }
+        if (!original.Steps.Any(s => s.Type == ControllerActionStepType.Midi && s.Arguments == "Tappy.Pickup.v1")) return original;
+        var copy = original.ToEditable();
+        var id = signal.ControlId.Value;
+        var suffix = id.LastIndexOf(':');
+        if (suffix > 0 && id[(suffix + 1)..] is "increase" or "decrease") id = id[..suffix];
+        foreach (var step in copy.Steps.ToArray())
+        {
+            if (step.Type != ControllerActionStepType.Midi || step.Arguments != "Tappy.Pickup.v1") continue;
+            if (signal.AbsoluteMidiValue is not int value || value is < 0 or > 127)
+            { copy.Steps.Remove(step); continue; }
+            MidiShortMessage message;
+            try { message = MidiMessageParser.Parse(step.Value); }
+            catch (ArgumentException) { copy.Steps.Remove(step); continue; }
+            if (message.Kind != MidiShortMessageKind.ControlChange) { copy.Steps.Remove(step); continue; }
+            var key = (session, layer, id, step.Target, step.Value);
+            var prior = _pickup.GetValueOrDefault(key, value);
+            if (prior >= 0 && (value - message.Data2) * (prior - message.Data2) > 0)
+            {
+                _pickup[key] = value;
+                copy.Steps.Remove(step);
+                continue;
+            }
+            _pickup[key] = -1;
+            step.Value = $"cc:{message.Channel}:{message.Data1}:{value}";
+            step.Arguments = "";
+        }
+        return new ControllerActionSequenceSnapshot(copy);
+    }
+
+    private void ResetPickup(ControllerSessionId session)
+    {
+        _pickupBank.Remove(session);
+        foreach (var key in _pickup.Keys.Where(k => k.Session == session).ToArray()) _pickup.Remove(key);
+    }
+
+    private readonly Dictionary<(string Bank, ControlId Control), ControlId> _requirements = [];
+    public void SetRequirement(string bank, ControlId trigger, ControlId? required)
+    {
+        lock (_gate)
+        {
+            if (required is { } key) _requirements[(bank, trigger)] = key;
+            else _requirements.Remove((bank, trigger));
+        }
+    }
+
+    public void ClearRequirements()
+    {
+        lock (_gate) _requirements.Clear();
+    }
+
+    public int MaximumHoldSeconds { get; set; }
+    public (string Bank, ControlId Target)? LastRehearsalRoute { get; private set; }
+
     private sealed record ActivePress(
         string OwnerId,
         ControllerProfileSnapshot Controller,
@@ -93,7 +157,7 @@ public sealed partial class MappingEngine
         bool Rehearsal,
         bool HeldOutputAcquired,
         bool ActionOutputStarted,
-        BankControlBinding? BankControl = null);
+        BankControlBinding? BankControl = null, bool SequenceSuppressed = false, long Started = 0);
 
     private readonly object _gate = new();
     private readonly OwnedKeyboardOutput _keyboardOutput;
@@ -146,6 +210,7 @@ public sealed partial class MappingEngine
         ArgumentNullException.ThrowIfNull(profile);
         lock (_gate)
         {
+            LastRehearsalRoute = null;
             var cleanup = ReleaseAllOwnedOutputs("profile-change");
             InputStates.Clear();
             _profile = profile;
@@ -192,6 +257,9 @@ public sealed partial class MappingEngine
                 return false;
             }
 
+            if (_gestures.TryGetValue(sessionId, out var current) && current.Toggles.Count > 0) { return false; }
+            CancelGestures(sessionId);
+            ResetPickup(sessionId);
             _activeLayers[sessionId] = layerId.Trim();
             return true;
         }
@@ -206,6 +274,7 @@ public sealed partial class MappingEngine
                 return new OutputCleanupResult(0, true);
             }
 
+            LastRehearsalRoute = null;
             var cleanup = ReleaseAllOwnedOutputs(enabled ? "enter-rehearsal" : "leave-rehearsal");
             _rehearsalMode = enabled;
             return cleanup;
@@ -276,10 +345,13 @@ public sealed partial class MappingEngine
                     "Hardware or operating-system repeat was tracked without inventing a new tap.");
             }
 
-            if (ProcessCombination(sessionId, signal) is { } combinationResult) { return combinationResult; }
+            var bank = state.EffectiveKind == ControlSignalKind.Press && _connected.TryGetValue(sessionId, out var attached)
+                ? ResolveBank(sessionId, attached) : null;
+            if (ProcessGesture(sessionId, signal, bank) is { } gesture) { return gesture; }
+            if (ProcessCombination(sessionId, signal, bank) is { } combinationResult) { return combinationResult; }
             return state.EffectiveKind == ControlSignalKind.Release
                 ? ProcessRelease(sessionId, signal.ControlId, signal.IsCleanup)
-                : ProcessPress(sessionId, signal);
+                : ProcessPress(sessionId, signal, bank);
         }
     }
 
@@ -289,6 +361,7 @@ public sealed partial class MappingEngine
         {
             InputStates.Disconnect(sessionId);
             Activation.Deactivate(sessionId);
+            CancelGestures(sessionId);
             _connected.Remove(sessionId);
             _activeLayers.Remove(sessionId);
             return ReleaseControllerOutputs(sessionId, "disconnect");
@@ -299,6 +372,7 @@ public sealed partial class MappingEngine
     {
         lock (_gate)
         {
+            LastRehearsalRoute = null;
             var cleanup = ReleaseAllOwnedOutputs("emergency-stop");
             InputStates.Clear();
             return cleanup;
@@ -309,6 +383,7 @@ public sealed partial class MappingEngine
     {
         lock (_gate)
         {
+            LastRehearsalRoute = null;
             var cleanup = ReleaseAllOwnedOutputs("release-all");
             InputStates.Clear();
             return cleanup;
@@ -319,13 +394,21 @@ public sealed partial class MappingEngine
     {
         lock (_gate)
         {
+            LastRehearsalRoute = null;
             var cleanup = ReleaseAllOwnedOutputs("lifecycle-transition");
             InputStates.Clear();
             return cleanup;
         }
     }
 
-    private MappingResult ProcessPress(ControllerSessionId sessionId, ControlSignal signal, string? frozenLayer = null)
+    private string ResolveBank(ControllerSessionId session, ControllerProfileSnapshot controller)
+    {
+        var scene = _options.SceneBank?.Invoke(session.Value);
+        return scene != null && controller.FindLayer(scene) != null ? scene :
+            _activeLayers.GetValueOrDefault(session, controller.ActiveLayerId);
+    }
+
+    private MappingResult ProcessPress(ControllerSessionId sessionId, ControlSignal signal, string? frozenLayer = null, ControlId? assignment = null)
     {
         if (!_connected.TryGetValue(sessionId, out var controller))
         {
@@ -333,10 +416,10 @@ public sealed partial class MappingEngine
                 "The active physical controller is not attached to a profile.");
         }
 
-        var layerId = frozenLayer ?? _activeLayers.GetValueOrDefault(sessionId, controller.ActiveLayerId);
+        var layerId = frozenLayer ?? ResolveBank(sessionId, controller);
         var layer = controller.FindLayer(layerId);
-        var bankControl = controller.BankControls.FirstOrDefault(control => control.ControlId == signal.ControlId);
-        var binding = bankControl is null ? layer?.FindBinding(signal.ControlId) :
+        var bankControl = assignment is null ? controller.BankControls.FirstOrDefault(control => control.ControlId == signal.ControlId) : null;
+        var binding = bankControl is null ? layer?.FindBinding(assignment ?? signal.ControlId) :
             new ControlBindingSnapshot(new ControlBindingDefinition { ControlId = signal.ControlId, Name = bankControl.Label });
         if (layer is null || binding is null || !binding.Enabled)
         {
@@ -344,6 +427,10 @@ public sealed partial class MappingEngine
                 layerId, controller.SourceMode.Effective);
         }
 
+
+        if (bankControl == null && _requirements.TryGetValue((layerId, binding.ControlId), out var required) &&
+            !InputStates.GetPressedControls(sessionId).Contains(required))
+            return new MappingResult(MappingDisposition.NoBinding, "Held control condition not met.", layerId);
 
         if (controller.SourceMode.Effective == EffectiveSourceMode.NeedsAttention)
         {
@@ -373,7 +460,8 @@ public sealed partial class MappingEngine
         var ownerId = $"press:{sessionId.Value}:{signal.ControlId.Value}:{++_executionSequence}";
         var activeKey = (sessionId, signal.ControlId);
         var press = new ActivePress(ownerId, controller, binding, layerId, controller.SourceMode,
-            outputAncestry, _rehearsalMode, false, false, bankControl);
+            outputAncestry, _rehearsalMode, false, false, bankControl, Started: _clock.GetTimestamp());
+        if (_rehearsalMode) LastRehearsalRoute = (layerId, binding.ControlId);
         _activePresses[activeKey] = press;
 
         if (bankControl is not null)
@@ -390,19 +478,21 @@ public sealed partial class MappingEngine
         var sequenceDisposition = ExecuteSequenceAction(
             press.OwnerId,
             sessionId.Value,
-            press.Binding.PressSequence,
+            Pickup(sessionId, layerId, signal, press.Binding.PressSequence),
             press.Ancestry,
+            context: press,
             retainMidiUntilFollowUp: press.Binding.PressSequence.Mode == ControllerActionSequenceMode.RunOnce &&
                                      !press.Binding.ReleaseSequence.IsEmpty);
         var sequenceStarted = sequenceDisposition == MappingDisposition.Handled &&
                               press.Binding.PressSequence.Mode != ControllerActionSequenceMode.RunOnce;
         disposition = Combine(disposition, sequenceDisposition);
-        if (heldAcquired || sequenceStarted)
+        if (heldAcquired || sequenceStarted || sequenceDisposition == MappingDisposition.RateLimited)
         {
             _activePresses[activeKey] = press with
             {
                 HeldOutputAcquired = heldAcquired,
-                ActionOutputStarted = sequenceStarted
+                ActionOutputStarted = sequenceStarted,
+                SequenceSuppressed = sequenceDisposition == MappingDisposition.RateLimited
             };
         }
 
@@ -456,6 +546,11 @@ public sealed partial class MappingEngine
                 press.LayerId, press.SourceMode.Effective, press.Ancestry);
         }
 
+        if (press.SequenceSuppressed && !outputFailed)
+        {
+            return new MappingResult(MappingDisposition.RateLimited, "Sequence capacity reached. Paired release action skipped.");
+        }
+
         var releaseDisposition = MappingDisposition.OutputFailed;
         if (!outputFailed)
         {
@@ -466,6 +561,7 @@ public sealed partial class MappingEngine
                 sessionId.Value,
                 press.Binding.ReleaseSequence,
                 press.Ancestry,
+                context: press,
                 previousOwnerId: !press.Binding.PressSequence.IsEmpty &&
                                  press.Binding.PressSequence.Mode == ControllerActionSequenceMode.RunOnce
                     ? press.OwnerId
@@ -557,7 +653,7 @@ public sealed partial class MappingEngine
         ControllerActionSequenceSnapshot sequence,
         ExecutionAncestry ancestry,
         string? previousOwnerId = null,
-        bool retainMidiUntilFollowUp = false)
+        bool retainMidiUntilFollowUp = false, ActivePress? context = null)
     {
         if (sequence.IsEmpty)
         {
@@ -568,9 +664,13 @@ public sealed partial class MappingEngine
         {
             return _actionOutput.Start(new ControllerActionOutputRequest(
                     ownerId, scopeId, sequence, _options.SelfInjectionMarker, ancestry,
-                    previousOwnerId, retainMidiUntilFollowUp))
+                    previousOwnerId, retainMidiUntilFollowUp, context?.Binding.ControlId.Value ?? "", context?.LayerId ?? ""))
                 ? MappingDisposition.Handled
                 : MappingDisposition.OutputFailed;
+        }
+        catch (SequenceCapacityException)
+        {
+            return MappingDisposition.RateLimited;
         }
         catch
         {
@@ -619,6 +719,7 @@ public sealed partial class MappingEngine
 
     private OutputCleanupResult ReleaseControllerOutputs(ControllerSessionId sessionId, string reason)
     {
+        ResetPickup(sessionId);
         _combinationGestures.Remove(sessionId);
         var active = _activePresses
             .Where(pair => pair.Key.SessionId == sessionId)
@@ -642,6 +743,9 @@ public sealed partial class MappingEngine
 
     private OutputCleanupResult ReleaseAllOwnedOutputs(string reason)
     {
+        CancelGestures();
+        _pickup.Clear();
+        _pickupBank.Clear();
         _combinationGestures.Clear();
         var count = _activePresses.Count;
         _activePresses.Clear();

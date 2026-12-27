@@ -186,7 +186,12 @@ public sealed class TappyKeyboardFilterBrokerCoordinatorTests
                     watchdogTimeout)
             };
 
-        public void Begin() => Order.Add($"{Name}:begin");
+        public bool Interrupted { get; init; }
+        public void Begin()
+        {
+            if (Interrupted) throw new IOException("Simulated interruption");
+            Order.Add($"{Name}:begin");
+        }
 
         public KeyboardFilterInstanceStatus QueryStatus()
         {
@@ -217,4 +222,25 @@ public sealed class TappyKeyboardFilterBrokerCoordinatorTests
             Order.Add($"{Name}:dispose");
         }
     }
+
+    [Fact]
+    public void InterruptedUpdateCannotArm()
+    {
+        var order = new List<string>();
+        using var primary = FakeSession.Primary(order, 7);
+        using var secondary = FakeSession.Secondary(order, 7, 750) with { Interrupted = true };
+        using var coordinator = new TappyKeyboardFilterBrokerCoordinator(primary, secondary);
+        Assert.Throws<IOException>(() => coordinator.Arm(7, 750));
+        Assert.False(coordinator.IsArmed);
+        Assert.DoesNotContain("secondary:set", order);
+        Assert.True(primary.Disposed && secondary.Disposed);
+    }
+
+    [Fact]
+    public void MissingProtectedSessionRejectsConfiguration()
+    {
+        using var secondary = FakeSession.Secondary([], 7, 750);
+        Assert.Throws<ArgumentException>(() => new TappyKeyboardFilterBrokerCoordinator([], [secondary]));
+    }
+
 }

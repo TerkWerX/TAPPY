@@ -70,6 +70,9 @@ internal static class RazerTartarusLayout
             result.Rows.Add(new LayoutRowDefinition { Id = $"tartarus-extra-{result.Rows.Count}", Controls = [extra] });
         }
         result.SnapToGrid = saved.SnapToGrid;
+        result.IsLayoutLocked = saved.IsLayoutLocked;
+        result.Zoom = saved.Zoom;
+        result.PhotoPaneWidth = saved.PhotoPaneWidth;
         result.Orientation = saved.Orientation;
         if (currentVersion) { result.GridColumns = saved.GridColumns; result.GridRows = saved.GridRows; }
         return result;

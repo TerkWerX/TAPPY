@@ -11,7 +11,7 @@
   "localDataDirectory": "Tappy",
   "portableDataDirectory": "TappyData",
   "installerAppId": "{B42E5FBB-E4AB-458A-908E-838C8BD101BB}",
-  "emergencyHotkey": "Ctrl+Alt+Shift+F12",
+  "emergencyHotkey": "Pause/Break",
   "profileExtensions": [
     ".tappy.json",
     ".tappy-layer.json",

@@ -58,6 +58,7 @@ public sealed record ControlSignal(
     ExecutionAncestry? Ancestry = null)
 {
     /// <summary>A provider-generated release for device loss, not an intentional user gesture.</summary>
+    public int? AbsoluteMidiValue { get; init; }
     public bool IsCleanup { get; init; }
 
     public static ControlSignal Physical(

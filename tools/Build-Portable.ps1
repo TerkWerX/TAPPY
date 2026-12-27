@@ -12,7 +12,7 @@ The application readiness contract is intentionally strict. Tappy.exe must accep
 The process must use TAPPY_SMOKE_DATA_ROOT for isolated temporary state and write a
 JSON object with schemaVersion=1, product="Tappy", the requested semantic version,
 ready=true, injectedInputCount=0, and passing checks named controller-registry,
-profile-round-trip, rehearsal-no-output, and tappy-doctor. Readiness mode must not
+profile-round-trip, rehearsal-no-output, joyride-rehearsal, and tappy-doctor. Readiness mode must not
 register input, inject output, open a normal UI, or write inside the payload.
 #>
 
@@ -29,6 +29,7 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
+. (Join-Path $PSScriptRoot 'PortableBuildInputs.ps1')
 
 $repoRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 $solutionPath = Join-Path $repoRoot 'Tappy.slnx'
@@ -50,6 +51,7 @@ $requiredSmokeChecks = @(
     'controller-registry',
     'profile-round-trip',
     'rehearsal-no-output',
+    'joyride-rehearsal',
     'tappy-doctor'
 )
 
@@ -409,21 +411,16 @@ try {
     $commit = (& git -C $repoRoot rev-parse HEAD 2>$null)
     if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($commit)) { $commit = 'uncommitted-bootstrap' }
     $dirty = @(& git -C $repoRoot status --porcelain 2>$null).Count -gt 0
-    $inputFiles = @($identityPath, $buildPropsPath, (Join-Path $repoRoot 'Directory.Packages.props'), (Join-Path $repoRoot 'global.json'))
+    $inputFiles = @($identityPath, $buildPropsPath, $solutionPath,
+        (Join-Path $repoRoot 'Directory.Packages.props'), (Join-Path $repoRoot 'global.json'),
+        (Join-Path $PSScriptRoot 'Build-Portable.ps1'), (Join-Path $PSScriptRoot 'PortableBuildInputs.ps1'))
     $inputHashes = @($inputFiles | Where-Object { Test-Path -LiteralPath $_ } | ForEach-Object {
         [ordered]@{
             path = Get-RelativePayloadPath -Root $repoRoot -Path $_
             sha256 = (Get-FileHash -LiteralPath $_ -Algorithm SHA256).Hash
         }
     })
-    $lockHashes = @(Get-ChildItem -LiteralPath $repoRoot -Recurse -File -Filter 'packages.lock.json' |
-        Where-Object { $_.FullName -notmatch '[\\/](?:bin|obj|artifacts)[\\/]' } |
-        Sort-Object FullName | ForEach-Object {
-            [ordered]@{
-                path = Get-RelativePayloadPath -Root $repoRoot -Path $_.FullName
-                sha256 = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash
-            }
-        })
+    $lockHashes = @(Get-TappyPackageLockHashes -RepositoryRoot $repoRoot -SolutionPath $solutionPath)
     $peFiles = @(Get-ChildItem -LiteralPath $publishRoot -Recurse -File |
         Where-Object { $_.Extension -in @('.exe', '.dll') } | Sort-Object FullName)
     $peInventory = @($peFiles | ForEach-Object {

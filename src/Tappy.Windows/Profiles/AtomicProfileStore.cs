@@ -11,6 +11,7 @@ public enum ProfileRecoveryState
 {
     Primary,
     LastKnownGood,
+    History,
 }
 
 public sealed record ProfileLoadResult(
@@ -25,6 +26,7 @@ public sealed record ProfileLoadResult(
 /// </summary>
 public sealed partial class AtomicProfileStore : IProfileStore
 {
+    internal Action? BeforeCommit { get; init; }
     public const string DefaultProfileId = "default";
     private readonly string _rootDirectory;
     private readonly string _quarantineDirectory;
@@ -86,47 +88,40 @@ public sealed partial class AtomicProfileStore : IProfileStore
         {
             var primaryPath = GetProfilePathCore(normalizedId);
             var lastKnownGoodPath = GetLastKnownGoodPathCore(normalizedId);
-            if (!File.Exists(primaryPath))
+            string? quarantine = null;
+            foreach (var (path, state) in new[]
             {
-                if (!File.Exists(lastKnownGoodPath))
-                {
-                    throw new FileNotFoundException("The Tappy profile does not exist.", primaryPath);
-                }
-
-                var recovered = await ReadSnapshotAsync(lastKnownGoodPath, cancellationToken).ConfigureAwait(false);
-                return new ProfileLoadResult(recovered, ProfileRecoveryState.LastKnownGood, null);
-            }
-
-            try
+                (primaryPath, ProfileRecoveryState.Primary),
+                (lastKnownGoodPath, ProfileRecoveryState.LastKnownGood)
+            })
             {
-                var primary = await ReadSnapshotAsync(primaryPath, cancellationToken).ConfigureAwait(false);
-                return new ProfileLoadResult(primary, ProfileRecoveryState.Primary, null);
-            }
-            catch (InvalidDataException)
-            {
-                var quarantineName = Quarantine(primaryPath, normalizedId, "primary");
-                if (!File.Exists(lastKnownGoodPath))
-                {
-                    throw new InvalidDataException(
-                        "The Tappy profile was corrupt, was quarantined, and no last-known-good copy exists.");
-                }
-
+                if (!File.Exists(path)) { continue; }
                 try
                 {
-                    var recovered = await ReadSnapshotAsync(lastKnownGoodPath, cancellationToken).ConfigureAwait(false);
-                    return new ProfileLoadResult(
-                        recovered,
-                        ProfileRecoveryState.LastKnownGood,
-                        quarantineName);
+                    var snapshot = await ReadSnapshotAsync(path, cancellationToken).ConfigureAwait(false);
+                    return new ProfileLoadResult(snapshot, state, quarantine);
                 }
-                catch (InvalidDataException exception)
+                catch (InvalidDataException e) when (e.InnerException is not NotSupportedException)
                 {
-                    _ = Quarantine(lastKnownGoodPath, normalizedId, "last-known-good");
-                    throw new InvalidDataException(
-                        "Both the Tappy profile and its last-known-good copy were corrupt and were quarantined.",
-                        exception);
+                    var kind = state == ProfileRecoveryState.Primary ? "primary" : "last-known-good";
+                    var moved = Quarantine(path, normalizedId, kind);
+                    quarantine ??= moved;
                 }
             }
+
+            // Only committed archives are eligible. A flushed .tmp may belong to an aborted save.
+            var damaged = quarantine is not null;
+            foreach (var version in Versions(normalizedId).Take(HistoryLimit))
+            {
+                try
+                {
+                    var snapshot = await ReadSnapshotAsync(version, cancellationToken).ConfigureAwait(false);
+                    return new ProfileLoadResult(snapshot, ProfileRecoveryState.History, quarantine);
+                }
+                catch (InvalidDataException e) when (e.InnerException is not NotSupportedException) { damaged = true; }
+            }
+            if (damaged) { throw new InvalidDataException("No readable profile copy remains. Restore a trusted backup."); }
+            throw new FileNotFoundException("The Tappy profile does not exist.", primaryPath);
         }
         finally
         {
@@ -172,24 +167,38 @@ public sealed partial class AtomicProfileStore : IProfileStore
 
             if (File.Exists(primaryPath))
             {
+                var previous = await File.ReadAllBytesAsync(primaryPath, cancellationToken).ConfigureAwait(false);
+                if (previous.AsSpan().SequenceEqual(serializedSnapshot) && File.Exists(lastKnownGoodPath)) { return; }
+                // A damaged primary must never displace a valid fallback during a save.
+                _ = await ReadSnapshotAsync(primaryPath, cancellationToken).ConfigureAwait(false);
+                if (File.Exists(lastKnownGoodPath))
+                {
+                    try { _ = await ReadSnapshotAsync(lastKnownGoodPath, cancellationToken).ConfigureAwait(false); }
+                    catch (InvalidDataException e) when (e.InnerException is not NotSupportedException)
+                    { Quarantine(lastKnownGoodPath, normalizedId, "last-known-good"); }
+                }
+                await ArchiveAsync(normalizedId, previous, cancellationToken).ConfigureAwait(false);
+                BeforeCommit?.Invoke();
+                cancellationToken.ThrowIfCancellationRequested();
                 File.Replace(temporaryPath, primaryPath, lastKnownGoodPath, ignoreMetadataErrors: true);
             }
             else
             {
+                BeforeCommit?.Invoke();
+                cancellationToken.ThrowIfCancellationRequested();
                 File.Move(temporaryPath, primaryPath);
-                File.Copy(primaryPath, lastKnownGoodPath, overwrite: true);
+                if (!File.Exists(lastKnownGoodPath)) { File.Copy(primaryPath, lastKnownGoodPath); }
             }
 
             temporaryPath = null;
         }
         finally
         {
-            if (temporaryPath is not null && File.Exists(temporaryPath))
+            try
             {
-                File.Delete(temporaryPath);
+                if (temporaryPath is not null) { File.Delete(temporaryPath); }
             }
-
-            profileLock.Release();
+            finally { profileLock.Release(); }
         }
     }
 

@@ -12,6 +12,52 @@ namespace Tappy.App.Tests;
 public sealed class MainViewModelTests
 {
     [Fact]
+    public async Task SteamMidiRehearsalStopsWithMainWindow()
+    {
+        await WpfTestHost.RunAsync(async () =>
+        {
+            var root = Directory.CreateTempSubdirectory();
+            try
+            {
+                await using var vm = new MainViewModel(new FakeRuntime(), action => action(), (_, _) => { });
+                await vm.InitializeAsync();
+                var window = new MainWindow(vm, new WindowPlacementStore(root.FullName), new SessionMarker(root.FullName));
+                window.JoyrideLab(new System.Windows.Controls.StackPanel(), (_, _) => { }, _ => null, (_, _) => { }, new(), dialog =>
+                {
+                    var dock = (System.Windows.Controls.DockPanel)dialog.Content;
+                    var scroll = dock.Children.OfType<System.Windows.Controls.ScrollViewer>().Last();
+                    var body = (System.Windows.Controls.StackPanel)scroll.Content;
+                    var pages = body.Children.OfType<System.Windows.Controls.TabControl>().Single();
+                    var groups = pages.Items.Cast<System.Windows.Controls.TabItem>()
+                        .ToDictionary(tab => (string)tab.Header, tab => (System.Windows.Controls.StackPanel)tab.Content);
+                    void Click(string group, string title)
+                    {
+                        var button = groups[group].Children.OfType<System.Windows.Controls.Button>()
+                            .Single(b => System.Windows.Automation.AutomationProperties.GetName(b).StartsWith(title, StringComparison.Ordinal));
+                        button.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
+                    }
+                    Click("Steam MIDI", "Apply and save");
+                    Click("Rehearse", "Apply simulated");
+                    var field = groups["Rehearse"].Children.OfType<System.Windows.Controls.TextBox>().Single();
+                    field.Text = "R5";
+                    Click("Rehearse", "Apply simulated");
+                    var log = groups["Steam MIDI"].Children.OfType<System.Windows.Controls.TextBlock>().Last();
+                    Assert.Contains("NoteOn", log.Text);
+                    window.FailSafeStop("test");
+                    Assert.Contains("NoteOff", log.Text);
+                    var stopped = log.Text;
+                    field.Clear();
+                    Click("Rehearse", "Apply simulated");
+                    field.Text = "R5";
+                    Click("Rehearse", "Apply simulated");
+                    Assert.Equal(stopped, log.Text);
+                }, root.FullName);
+            }
+            finally { root.Delete(true); }
+        });
+    }
+
+    [Fact]
     public async Task Controller_layout_zoom_only_activates_with_ctrl_and_stays_within_bounds()
     {
         await WpfTestHost.RunAsync(async () =>

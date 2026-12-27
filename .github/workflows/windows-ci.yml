@@ -32,13 +32,25 @@ jobs:
           cache: true
           cache-dependency-path: "**/packages.lock.json"
 
+      - name: Test portable manifest input isolation
+        shell: pwsh
+        run: ./tools/Test-PortableBuildInputs.ps1
+
+      - name: Test unarmed keypad verification bundle safeguards
+        shell: pwsh
+        run: ./tools/Test-KeypadVerificationBundle.ps1
+
       - name: Build, test, publish, and audit portable payload
         shell: pwsh
         run: >-
           ./tools/Build-Portable.ps1
           -OutputDirectory "${{ github.workspace }}/artifacts/packages"
 
-      - name: Verify the build left tracked source unchanged
+      - name: Check source formatting
+        shell: pwsh
+        run: dotnet format Tappy.slnx --verify-no-changes --no-restore
+
+      - name: Verify the build and formatting checks left tracked source unchanged
         shell: pwsh
         run: |
           $trackedChanges = git status --porcelain --untracked-files=no

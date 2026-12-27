@@ -47,7 +47,7 @@ public sealed class WindowPlacementStore
     public void Restore(Window window)
     {
         ArgumentNullException.ThrowIfNull(window);
-        CurrentMode = Enum.TryParse<WindowPresentationMode>(_document.LastMode, out var mode)
+        CurrentMode = Enum.TryParse<WindowPresentationMode>(_document.LastMode, out var mode) && Enum.IsDefined(mode)
             ? mode
             : WindowPresentationMode.Full;
         var metrics = WindowPresentationPolicy.Get(CurrentMode);
@@ -148,6 +148,16 @@ public sealed class WindowPlacementStore
         try
         {
             _document = JsonSerializer.Deserialize<WindowPlacementDocument>(File.ReadAllText(_path)) ?? new();
+            // Valid JSON is not necessarily a valid settings document. These are
+            // cosmetic preferences, so damaged entries must not prevent startup.
+            _document.Left = double.IsFinite(_document.Left) ? _document.Left : 80;
+            _document.Top = double.IsFinite(_document.Top) ? _document.Top : 80;
+            _document.Sizes = (_document.Sizes ?? new())
+                .Where(pair => Enum.TryParse<WindowPresentationMode>(pair.Key, out var mode) && Enum.IsDefined(mode) &&
+                    pair.Value is { } size && double.IsFinite(size.Width) && double.IsFinite(size.Height) &&
+                    size.Width > 0 && size.Height > 0)
+                .GroupBy(pair => pair.Key, StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(group => group.Key, group => group.Last().Value, StringComparer.OrdinalIgnoreCase);
         }
         catch
         {

@@ -1,6 +1,7 @@
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Interop;
+using Tappy.Windows;
 
 namespace Tappy.App.Services;
 
@@ -8,16 +9,24 @@ public sealed class EmergencyHotkeyService : IDisposable
 {
     private const int WmHotkey = 0x0312;
     private const int HotkeyId = 0x5450;
-    private const uint ModAlt = 0x0001;
-    private const uint ModControl = 0x0002;
-    private const uint ModShift = 0x0004;
     private const uint ModNoRepeat = 0x4000;
-    private const uint VkF12 = 0x7B;
+    private readonly Func<IntPtr, int, uint, uint, bool> _registerHotKey;
+    private readonly Func<IntPtr, int, bool> _unregisterHotKey;
     private HwndSource? _source;
     private IntPtr _window;
     private Action? _callback;
 
     public bool IsRegistered { get; private set; }
+
+    public EmergencyHotkeyService() : this(RegisterHotKey, UnregisterHotKey) { }
+
+    internal EmergencyHotkeyService(
+        Func<IntPtr, int, uint, uint, bool> registerHotKey,
+        Func<IntPtr, int, bool> unregisterHotKey)
+    {
+        _registerHotKey = registerHotKey ?? throw new ArgumentNullException(nameof(registerHotKey));
+        _unregisterHotKey = unregisterHotKey ?? throw new ArgumentNullException(nameof(unregisterHotKey));
+    }
 
     public bool Register(Window owner, Action callback, out string? error)
     {
@@ -33,10 +42,19 @@ public sealed class EmergencyHotkeyService : IDisposable
         }
 
         _source = HwndSource.FromHwnd(_window);
-        _source?.AddHook(WindowHook);
-        if (!RegisterHotKey(_window, HotkeyId, ModControl | ModAlt | ModShift | ModNoRepeat, VkF12))
+        if (_source is null)
         {
-            error = "Ctrl+Alt+Shift+F12 is reserved by another application. Mouse and tray emergency stop remain available.";
+            error = "The emergency hotkey message handler is not ready. Mouse and tray emergency stop remain available.";
+            Dispose();
+            return false;
+        }
+
+        _source.AddHook(WindowHook);
+        if (!_registerHotKey(_window, HotkeyId,
+            ProductIdentity.EmergencyHotKeyModifiers | ModNoRepeat, ProductIdentity.EmergencyHotKeyVirtualKey))
+        {
+            error = $"{ProductIdentity.EmergencyHotKeyDisplayText} could not be registered; another application may be using it. " +
+                "Mouse and tray emergency stop remain available.";
             Dispose();
             return false;
         }
@@ -46,9 +64,9 @@ public sealed class EmergencyHotkeyService : IDisposable
         return true;
     }
 
-    private IntPtr WindowHook(IntPtr hwnd, int message, IntPtr wParam, IntPtr lParam, ref bool handled)
+    internal IntPtr WindowHook(IntPtr hwnd, int message, IntPtr wParam, IntPtr lParam, ref bool handled)
     {
-        if (message == WmHotkey && wParam.ToInt32() == HotkeyId)
+        if (IsRegistered && message == WmHotkey && wParam.ToInt32() == HotkeyId)
         {
             handled = true;
             _callback?.Invoke();
@@ -61,7 +79,7 @@ public sealed class EmergencyHotkeyService : IDisposable
     {
         if (IsRegistered && _window != IntPtr.Zero)
         {
-            _ = UnregisterHotKey(_window, HotkeyId);
+            _ = _unregisterHotKey(_window, HotkeyId);
         }
 
         _source?.RemoveHook(WindowHook);

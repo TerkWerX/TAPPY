@@ -22,7 +22,6 @@ namespace Tappy.App.Runtime;
 /// </summary>
 public sealed partial class DeviceAwareControllerRuntime : IControllerRuntime
 {
-    private const string DefaultProfileId = "default";
     private const string KeyboardProviderId = "raw-input";
     private const string LogitechG13ProviderId = "raw-hid-g13";
     private const string MidiProviderId = WinMmMidiInputProvider.ProviderId;
@@ -35,8 +34,22 @@ public sealed partial class DeviceAwareControllerRuntime : IControllerRuntime
     private readonly LogitechG13InputProvider? _logitechG13Provider;
     private readonly WinMmMidiInputProvider? _midiProvider;
     private readonly IWindowsLifecycleSignalSource? _applicationLifecycleSource;
-    private readonly AtomicProfileStore _profileStore;
+    private readonly SlotProfilePersistence _profiles;
+    private readonly bool _allowStartupRestore;
+    internal void SetCondition(ControllerBankEndpoint endpoint, string trigger, string? required)
+    {
+        lock (_gate)
+        {
+            if (!_isRehearsal || !endpoint.SameConnection(GetBankEndpoint()))
+                throw new InvalidOperationException("Reopen after confirming the device in Rehearsal.");
+            var target = AssignmentReportLocked(trigger) ?? throw new InvalidOperationException("Select an assignable control.");
+            _engine.SetRequirement(endpoint.ActiveLayerId, new ControlId(target), required == null ? null : new ControlId(required));
+        }
+    }
+
+    internal ApplicationScene Scene { get; } = new();
     private readonly MappingEngine _engine;
+    private IOutputOwnership OutputOwnership => _engine;
     private readonly IControllerActionOutput _actionOutput;
     private readonly WinMmMidiOutput? _controllerLedOutput;
     private readonly ILogitechG13LightingOutput? _logitechG13LightingOutput;
@@ -53,17 +66,12 @@ public sealed partial class DeviceAwareControllerRuntime : IControllerRuntime
     private readonly HashSet<ControlId> _observedControls = [];
     private readonly Dictionary<ControlId, string> _controlLabels = [];
     private TappyProfile _editableProfile = new();
-    private RuntimeInputDevice? _candidate;
-    private RuntimeInputDevice? _confirmed;
-    private RuntimeInputDevice? _rememberedReconnect;
-    private bool _isRememberedReconnect;
-    private string? _startupRestorePersistentId;
-    private LifecycleResumeSession? _lifecycleResume;
-    private bool _suspended;
-    private bool _sessionLocked;
+    private readonly IControllerSession _session = new ControllerSession();
     private long _confirmationGeneration;
     private bool _isRehearsal = true;
     private bool _initialized;
+    private bool _profileLoaded;
+    internal Func<string, bool>? ClaimStartupIdentity { get; set; }
     private bool _disposed;
     private bool _outputSafetyNeedsAttention;
     private string? _optionalCapabilityWarning;
@@ -78,9 +86,9 @@ public sealed partial class DeviceAwareControllerRuntime : IControllerRuntime
     {
         lock (_gate)
         {
-            return !_disposed && !_suspended && !_sessionLocked && !_outputSafetyNeedsAttention &&
-                _candidate?.ProviderId == KeyboardProviderId && !_isRememberedReconnect &&
-                CanConfirmController && IsCaptureTargetNeutral(_candidate) ? ToChoice(_candidate) : null;
+            return !_disposed && !_session.Suspended && !_session.Locked && !_outputSafetyNeedsAttention &&
+                _session.Candidate?.ProviderId == KeyboardProviderId && !_session.Reconnecting &&
+                CanConfirmController && IsCaptureTargetNeutral(_session.Candidate) ? ToChoice(_session.Candidate) : null;
         }
     }
 
@@ -91,8 +99,8 @@ public sealed partial class DeviceAwareControllerRuntime : IControllerRuntime
         {
             _protectedTypingKeyboardId = persistentId;
             _blockAllKeyboardControllers = blockAllKeyboards;
-            mustStop = IsProtectedKeyboard(_confirmed) || IsProtectedKeyboard(_candidate) ||
-                IsProtectedKeyboard(_rememberedReconnect) || IsProtectedKeyboard(_lifecycleResume?.Device);
+            mustStop = IsProtectedKeyboard(_session.Confirmed) || IsProtectedKeyboard(_session.Candidate) ||
+                IsProtectedKeyboard(_session.Remembered) || IsProtectedKeyboard(_session.Retention?.Device);
         }
         if (mustStop) { EmergencyStop("Typing keyboard protected: controller capture stopped; saved assignments retained."); }
         DevicesChanged?.Invoke(this, EventArgs.Empty);
@@ -104,7 +112,7 @@ public sealed partial class DeviceAwareControllerRuntime : IControllerRuntime
         {
             lock (_gate)
             {
-                var device = _confirmed ?? _candidate ?? _rememberedReconnect ?? _lifecycleResume?.Device;
+                var device = _session.Reserved;
                 return device is null ? null : new ControllerChoice(device.SessionId, device.PersistentId,
                     device.DisplayName, device.IsAmbiguous ? "Ambiguous" : "PortBound",
                     device.ProviderId, device.VendorId, device.ProductId);
@@ -114,9 +122,10 @@ public sealed partial class DeviceAwareControllerRuntime : IControllerRuntime
 
     public DeviceAwareControllerRuntime(
         string? dataRoot = null,
-        IWindowsLifecycleSignalSource? applicationLifecycleSource = null)
+        IWindowsLifecycleSignalSource? applicationLifecycleSource = null,
+        bool allowStartupRestore = true)
         : this(CreateProductionProviders(), CreateProductionOutputs(),
-            new AtomicProfileStore(dataRoot), applicationLifecycleSource)
+            new AtomicProfileStore(dataRoot), applicationLifecycleSource, allowStartupRestore)
     {
     }
 
@@ -124,7 +133,8 @@ public sealed partial class DeviceAwareControllerRuntime : IControllerRuntime
         ProductionProviders providers,
         ProductionOutputs outputs,
         AtomicProfileStore profileStore,
-        IWindowsLifecycleSignalSource? applicationLifecycleSource)
+        IWindowsLifecycleSignalSource? applicationLifecycleSource,
+        bool allowStartupRestore)
         : this(
             providers.Keyboard,
             providers.LogitechG13,
@@ -135,7 +145,8 @@ public sealed partial class DeviceAwareControllerRuntime : IControllerRuntime
             midiInputProvider: providers.Midi,
             controllerLedOutput: outputs.ControllerLeds,
             logitechG13LightingOutput: outputs.LogitechG13Lighting,
-            tartarusIndicatorOutput: new NativeRazerTartarusIndicatorOutput())
+            tartarusIndicatorOutput: new NativeRazerTartarusIndicatorOutput(),
+            allowStartupRestore: allowStartupRestore)
     {
     }
 
@@ -150,7 +161,8 @@ public sealed partial class DeviceAwareControllerRuntime : IControllerRuntime
         WinMmMidiInputProvider? midiInputProvider = null,
         WinMmMidiOutput? controllerLedOutput = null,
         ILogitechG13LightingOutput? logitechG13LightingOutput = null,
-        IRazerTartarusIndicatorOutput? tartarusIndicatorOutput = null)
+        IRazerTartarusIndicatorOutput? tartarusIndicatorOutput = null,
+        bool allowStartupRestore = true)
         : this(
             provider,
             null,
@@ -163,7 +175,8 @@ public sealed partial class DeviceAwareControllerRuntime : IControllerRuntime
             midiInputProvider,
             controllerLedOutput,
             logitechG13LightingOutput,
-            tartarusIndicatorOutput)
+            tartarusIndicatorOutput,
+            allowStartupRestore)
     {
     }
 
@@ -179,12 +192,14 @@ public sealed partial class DeviceAwareControllerRuntime : IControllerRuntime
         WinMmMidiInputProvider? midiInputProvider = null,
         WinMmMidiOutput? controllerLedOutput = null,
         ILogitechG13LightingOutput? logitechG13LightingOutput = null,
-        IRazerTartarusIndicatorOutput? tartarusIndicatorOutput = null)
+        IRazerTartarusIndicatorOutput? tartarusIndicatorOutput = null,
+        bool allowStartupRestore = true)
     {
         _keyboardProvider = keyboardProvider ?? throw new ArgumentNullException(nameof(keyboardProvider));
         _logitechG13Provider = logitechG13Provider;
         _midiProvider = midiInputProvider;
-        _profileStore = profileStore ?? throw new ArgumentNullException(nameof(profileStore));
+        _profiles = new SlotProfilePersistence(profileStore ?? throw new ArgumentNullException(nameof(profileStore)));
+        _allowStartupRestore = allowStartupRestore;
         _actionOutput = actionOutput ?? NullControllerActionOutput.Instance;
         _controllerLedOutput = controllerLedOutput;
         _logitechG13LightingOutput = logitechG13LightingOutput;
@@ -199,13 +214,14 @@ public sealed partial class DeviceAwareControllerRuntime : IControllerRuntime
             keyboardOutput ?? throw new ArgumentNullException(nameof(keyboardOutput)),
             new MappingEngineOptions
             {
+                SceneBank = session => Scene.Resolve(session, ApplicationScene.Foreground),
                 SelfInjectionMarker = InjectedInputMarker.Value,
                 MaximumAncestryDepth = 8,
                 MaximumOutputTransitionsPerWindow = 200,
                 OutputRateWindow = TimeSpan.FromSeconds(1)
             },
             actionOutput: _actionOutput);
-        _engine.SetRehearsalMode(true);
+        RecordCleanupResultLocked(OutputOwnership.SetRehearsalMode(true));
         _actionOutput.Faulted += ActionOutput_OnFaulted;
 
         _keyboardProvider.IdentificationInputReceived += KeyboardProvider_OnIdentificationInputReceived;
@@ -269,23 +285,23 @@ public sealed partial class DeviceAwareControllerRuntime : IControllerRuntime
                 if (_outputSafetyNeedsAttention)
                 {
                     _isRehearsal = true;
-                    _ = _engine.SetRehearsalMode(true);
+                    RecordCleanupResultLocked(OutputOwnership.SetRehearsalMode(true));
                 }
-                else if (_lifecycleResume is { HasSlept: true } paused)
+                else if (_session.Retention is { HasSlept: true } paused)
                 {
-                    _lifecycleResume = paused with { Rehearsal = value };
+                    _session.Retention = paused with { Rehearsal = value };
                     _isRehearsal = value;
-                    RecordCleanupResultLocked(_engine.SetRehearsalMode(true));
+                    RecordCleanupResultLocked(OutputOwnership.SetRehearsalMode(true));
                 }
-                else if (_isRememberedReconnect || _suspended || _sessionLocked)
+                else if (_restoring || _session.Reconnecting || _session.Suspended || _session.Locked)
                 {
                     _isRehearsal = true;
-                    RecordCleanupResultLocked(_engine.SetRehearsalMode(true));
+                    RecordCleanupResultLocked(OutputOwnership.SetRehearsalMode(true));
                 }
                 else
                 {
                     _isRehearsal = value;
-                    RecordCleanupResultLocked(_engine.SetRehearsalMode(value));
+                    RecordCleanupResultLocked(OutputOwnership.SetRehearsalMode(value));
                 }
 
                 needsAttention = _outputSafetyNeedsAttention;
@@ -305,7 +321,7 @@ public sealed partial class DeviceAwareControllerRuntime : IControllerRuntime
     }
 
     public bool CanConfirmController =>
-        !_isRememberedReconnect && _engine.Activation.State == ControllerActivationState.AwaitingConfirmation;
+        !_session.Reconnecting && _engine.Activation.State == ControllerActivationState.AwaitingConfirmation;
 
     public bool IsIdentificationCaptureActive
     {
@@ -313,7 +329,7 @@ public sealed partial class DeviceAwareControllerRuntime : IControllerRuntime
         {
             lock (_gate)
             {
-                return _candidate is not null;
+                return _session.Candidate is not null;
             }
         }
     }
@@ -339,14 +355,24 @@ public sealed partial class DeviceAwareControllerRuntime : IControllerRuntime
 
         TappyProfile profile;
         string loadStatus;
+        var restoreSavedIdentity = false;
         try
         {
-            var recovered = await _profileStore.LoadWithRecoveryAsync(
-                DefaultProfileId, cancellationToken).ConfigureAwait(false);
+            var recovered = await _profiles.LoadAsync(cancellationToken).ConfigureAwait(false);
             profile = recovered.Snapshot.ToEditableProfile();
+            // A shutdown save must not re-enable automatic reconnect after recovery.
+            if (recovered.RecoveryState != ProfileRecoveryState.Primary)
+            { profile.RememberedReconnectPersistentId = null; }
+            restoreSavedIdentity = _allowStartupRestore && recovered.RecoveryState == ProfileRecoveryState.Primary;
             loadStatus = recovered.RecoveryState == ProfileRecoveryState.Primary
                 ? "Saved profile loaded. Choose and physically identify its controller to arm it."
-                : "The last-known-good profile was loaded. Review it before normal output.";
+                : recovered.RecoveryState == ProfileRecoveryState.History
+                    ? "Recovered an older profile from history. Review it in Rehearsal and identify the controller again."
+                    : "The last-known-good profile was loaded. Identify and confirm its controller before normal output.";
+            if (!_allowStartupRestore)
+            {
+                loadStatus = "Recovery mode: saved assignments are retained, but automatic controller restoration is disabled for this launch. Identify and confirm the intended controller again.";
+            }
         }
         catch (FileNotFoundException)
         {
@@ -354,14 +380,15 @@ public sealed partial class DeviceAwareControllerRuntime : IControllerRuntime
             loadStatus = "No saved profile exists yet. Nothing is armed.";
         }
 
-        EnforceAvailableSourceModes(profile);
+        loadStatus = PrepareProfile(profile, loadStatus);
         lock (_gate)
         {
             _editableProfile = profile;
-            _engine.SetProfile(profile.CreateSnapshot());
+            _profileLoaded = true;
+            RecordCleanupResultLocked(OutputOwnership.SetProfile(profile.CreateSnapshot()));
             // Non-null only when Normalize() already confirmed a matching saved
             // controller exists; resolved against live devices in RefreshDevices().
-            _startupRestorePersistentId = profile.RememberedReconnectPersistentId;
+            _session.StartupId = restoreSavedIdentity ? profile.RememberedReconnectPersistentId : null;
         }
 
         // Profile/recovery work is intentionally complete before native listening.
@@ -382,7 +409,7 @@ public sealed partial class DeviceAwareControllerRuntime : IControllerRuntime
         RefreshDevices();
         _initialized = true;
         bool restoreStarted;
-        lock (_gate) { restoreStarted = _isRememberedReconnect; }
+        lock (_gate) { restoreStarted = _session.Reconnecting; }
         // A silent startup restore (see RefreshDevices/TryStartRememberedReconnect)
         // already raised its own, more accurate status; do not stomp it here.
         if (!restoreStarted)
@@ -401,30 +428,29 @@ public sealed partial class DeviceAwareControllerRuntime : IControllerRuntime
         var outputReleaseSucceeded = true;
         lock (_gate)
         {
-            if (_confirmed is not null &&
-                !devices.Any(item => item.HasSameLiveIdentity(_confirmed)))
+            if (_session.Confirmed is not null &&
+                !devices.Any(item => item.HasSameLiveIdentity(_session.Confirmed)))
             {
                 releasedUpdates = CaptureReleasedUpdatesLocked();
-                disconnectedSession = new ControllerSessionId(_confirmed.SessionId);
+                disconnectedSession = new ControllerSessionId(_session.Confirmed.SessionId);
                 captureWasLost = true;
-                _rememberedReconnect = _confirmed.IsAmbiguous ? null : _confirmed;
-                _confirmed = null;
-                _candidate = null;
-                _isRememberedReconnect = false;
+                _session.Remembered = _session.Confirmed.IsAmbiguous ? null : _session.Confirmed;
+                _session.ClearSelection();
+                _session.Reconnecting = false;
             }
-            else if (_candidate is not null &&
-                     (!devices.Any(item => item.HasSameLiveIdentity(_candidate)) ||
-                      (_isRememberedReconnect &&
-                       devices.Count(item => item.ProviderId == _candidate.ProviderId &&
-                           item.PersistentId == _candidate.PersistentId) != 1)))
+            else if (_session.Candidate is not null &&
+                     (!devices.Any(item => item.HasSameLiveIdentity(_session.Candidate)) ||
+                      (_session.Reconnecting &&
+                       devices.Count(item => item.ProviderId == _session.Candidate.ProviderId &&
+                           item.PersistentId == _session.Candidate.PersistentId) != 1)))
             {
-                disconnectedSession = new ControllerSessionId(_candidate.SessionId);
+                disconnectedSession = new ControllerSessionId(_session.Candidate.SessionId);
                 captureWasLost = true;
-                _candidate = null;
-                _isRememberedReconnect = false;
+                _session.ClearSelection();
+                _session.Reconnecting = false;
             }
-            else if (_startupRestorePersistentId is { Length: > 0 } startupId && _rememberedReconnect is null &&
-                     _confirmed is null && _candidate is null)
+            else if (_session.StartupId is { Length: > 0 } startupId && _session.Remembered is null &&
+                     _session.Confirmed is null && _session.Candidate is null)
             {
                 // One saved identity, checked opportunistically on every refresh (not
                 // just the first) so a device that enumerates a moment after Tappy
@@ -434,19 +460,19 @@ public sealed partial class DeviceAwareControllerRuntime : IControllerRuntime
                 // the other fields against.
                 var startupMatches = devices.Where(item =>
                     item.PersistentId == startupId && !item.IsAmbiguous).ToArray();
-                if (startupMatches.Length == 1)
+                if (startupMatches.Length == 1 && ClaimStartupIdentity?.Invoke(startupId) != false)
                 {
-                    _rememberedReconnect = startupMatches[0];
-                    _startupRestorePersistentId = null;
+                    _session.Remembered = startupMatches[0];
+                    _session.StartupId = null;
                 }
             }
 
             if (captureWasLost)
             {
-                if (!_suspended && !_sessionLocked) { _lifecycleResume = null; }
+                if (!_session.Suspended && !_session.Locked) { _session.Retention = null; }
                 _isRehearsal = true;
                 outputReleaseSucceeded = RecordCleanupResultLocked(
-                    _engine.SetRehearsalMode(true));
+                    OutputOwnership.SetRehearsalMode(true));
                 _engine.Activation.Reset();
             }
 
@@ -458,7 +484,7 @@ public sealed partial class DeviceAwareControllerRuntime : IControllerRuntime
 
         if (disconnectedSession is { } session)
         {
-            var cleanup = _engine.DisconnectController(session);
+            var cleanup = OutputOwnership.DisconnectController(session);
             lock (_gate)
             {
                 outputReleaseSucceeded = RecordCleanupResultLocked(cleanup) && !_outputSafetyNeedsAttention;
@@ -497,21 +523,21 @@ public sealed partial class DeviceAwareControllerRuntime : IControllerRuntime
     {
         // Friendly-name discovery completes in the background. Consume on the normal
         // UI poll, without treating a label update as a device arrival or re-confirmation.
-        if (!_disposed && _initialized && !_suspended && !_sessionLocked && _keyboardProvider.ConsumeMetadataChange())
+        if (!_disposed && _initialized && !_session.Suspended && !_session.Locked && _keyboardProvider.ConsumeMetadataChange())
         {
             try { RefreshDevices(); }
             catch (Exception exception) { Provider_OnFaulted(this, exception); }
         }
         lock (_gate)
         {
-            // _startupRestorePersistentId also gates the check in, not just
-            // _rememberedReconnect: a saved device that hasn't enumerated yet (e.g.
+            // _session.StartupId also gates the check in, not just
+            // _session.Remembered: a saved device that hasn't enumerated yet (e.g.
             // Tappy started slightly ahead of Windows finishing USB enumeration)
             // must still be retried on the next few polls, not just once at startup.
-            if (_disposed || !_initialized || _suspended || _sessionLocked ||
-                (_rememberedReconnect is null && _startupRestorePersistentId is null) ||
-                _outputSafetyNeedsAttention || _confirmed is not null ||
-                (_candidate is not null && !_isRememberedReconnect))
+            if (_disposed || !_initialized || _session.Suspended || _session.Locked ||
+                (_session.Remembered is null && _session.StartupId is null) ||
+                _outputSafetyNeedsAttention || _session.Confirmed is not null ||
+                (_session.Candidate is not null && !_session.Reconnecting))
             {
                 return;
             }
@@ -522,8 +548,8 @@ public sealed partial class DeviceAwareControllerRuntime : IControllerRuntime
             RefreshDevices();
             lock (_gate)
             {
-                if (_isRememberedReconnect && _candidate is not null &&
-                    IsCaptureTargetNeutral(_candidate))
+                if (_session.Reconnecting && _session.Candidate is not null &&
+                    IsCaptureTargetNeutral(_session.Candidate))
                 {
                     _ = ConfirmController();
                 }
@@ -539,33 +565,29 @@ public sealed partial class DeviceAwareControllerRuntime : IControllerRuntime
     {
         lock (_gate)
         {
-            if (_disposed || _suspended || _sessionLocked || _outputSafetyNeedsAttention || _rememberedReconnect is not { } remembered ||
-                _confirmed is not null || _candidate is not null || IsProtectedKeyboard(remembered))
+            if (_disposed || _session.Suspended || _session.Locked || _outputSafetyNeedsAttention || _session.Remembered is not { } remembered ||
+                _session.Confirmed is not null || _session.Candidate is not null || IsProtectedKeyboard(remembered))
             {
                 return;
             }
 
-            var matches = _devices.Where(item => item.ProviderId == remembered.ProviderId &&
-                item.PersistentId == remembered.PersistentId).ToArray();
-            if (matches.Length != 1 || matches[0].IsAmbiguous ||
-                matches[0].VendorId != remembered.VendorId || matches[0].ProductId != remembered.ProductId ||
-                matches[0].UsagePage != remembered.UsagePage || matches[0].Usage != remembered.Usage ||
+            if (_session.ReconnectTarget(_devices, remembered) is not { } target ||
                 FindEditableController(remembered.PersistentId) is not { } controller)
             {
                 return;
             }
 
-            _isRehearsal = _lifecycleResume is { HasSlept: true } paused ? paused.Rehearsal : true;
-            if (!RecordCleanupResultLocked(_engine.SetRehearsalMode(true))) { return; }
-            if (!SetCaptureTarget(matches[0])) { return; }
-            _candidate = matches[0];
-            _isRememberedReconnect = true;
+            _isRehearsal = _session.Retention is { HasSlept: true } paused ? paused.Rehearsal : true;
+            if (!RecordCleanupResultLocked(OutputOwnership.SetRehearsalMode(true))) { return; }
+            _captureBlockedId = null;
+            if (!SetCaptureTarget(target)) { _captureBlockedId = remembered.PersistentId; return; }
+            _session.Select(target, reconnect: true);
             _aggregateEventCount = 0;
-            _engine.Activation.SelectCandidate(new ControllerSessionId(_candidate.SessionId));
+            _engine.Activation.SelectCandidate(new ControllerSessionId(target.SessionId));
             PublishReleasedUpdates(CreateControlUpdatesLocked(controller, isSnapshot: true));
             RaiseState(
                 identificationStatus: "Remembered controller reconnected. Waiting for its controls to be released; no identification gesture is needed.",
-                mappingStatus: _lifecycleResume is { HasSlept: true }
+                mappingStatus: _session.Retention is { HasSlept: true }
                     ? "Waking: saved layout and mode retained. Output waits for all controls to be released."
                     : "Saved layout restored. Rehearsal Mode remains on; no output will resume automatically.",
                 status: "Restoring remembered controller. Release all controls to finish reconnecting.");
@@ -583,7 +605,7 @@ public sealed partial class DeviceAwareControllerRuntime : IControllerRuntime
         var outputSafetyFailure = false;
         lock (_gate)
         {
-            if ((_suspended || _sessionLocked) && !_outputSafetyNeedsAttention)
+            if ((_session.Suspended || _session.Locked) && !_outputSafetyNeedsAttention)
             {
                 return RuntimeOperation.Failed("Wake and unlock Windows before identifying a controller.");
             }
@@ -593,9 +615,10 @@ public sealed partial class DeviceAwareControllerRuntime : IControllerRuntime
                     "An earlier Tappy-owned output release was rejected. Restart Tappy before identifying and rearming a controller.");
             }
 
+            if (_restoring) { return RuntimeOperation.Failed("Wait for profile restoration to finish."); }
             descriptor = _devices.FirstOrDefault(item =>
                 item.ProviderId == device.ProviderId &&
-                item.SessionId == device.SessionId);
+                item.SessionId == device.SessionId && item.PersistentId == device.PersistentId);
             if (descriptor is null)
             {
                 return RuntimeOperation.Failed("That device is no longer present. Refresh the list and choose it again.");
@@ -607,14 +630,14 @@ public sealed partial class DeviceAwareControllerRuntime : IControllerRuntime
             }
 
             releasedUpdates = CaptureReleasedUpdatesLocked();
-            _lifecycleResume = null;
-            _rememberedReconnect = null;
-            _isRememberedReconnect = false;
-            _startupRestorePersistentId = null;
-            if (_confirmed is not null)
+            _session.Retention = null;
+            _session.Remembered = null;
+            _session.Reconnecting = false;
+            _session.StartupId = null;
+            if ((_session.Confirmed ?? _session.Candidate) is { } previous)
             {
                 if (!RecordCleanupResultLocked(
-                        _engine.DisconnectController(new ControllerSessionId(_confirmed.SessionId))))
+                        OutputOwnership.DisconnectController(new ControllerSessionId(previous.SessionId))))
                 {
                     failure = "Windows rejected a Tappy-owned output release. Identification remains disarmed.";
                     outputSafetyFailure = true;
@@ -623,9 +646,8 @@ public sealed partial class DeviceAwareControllerRuntime : IControllerRuntime
 
             _engine.Activation.Reset();
             _isRehearsal = true;
-            _engine.SetRehearsalMode(true);
-            _candidate = descriptor;
-            _confirmed = null;
+            RecordCleanupResultLocked(OutputOwnership.SetRehearsalMode(true));
+            _session.Select(descriptor, reconnect: false);
             _targusBank.Reset();
             _observedControls.Clear();
             _controlLabels.Clear();
@@ -633,14 +655,14 @@ public sealed partial class DeviceAwareControllerRuntime : IControllerRuntime
             ClearCaptureTargets();
             if (failure is not null)
             {
-                _candidate = null;
+                _session.ClearSelection();
             }
-            else if (!SetCaptureTarget(descriptor))
+            else if (!SetCaptureTarget(descriptor, out var captureFailure))
             {
-                _candidate = null;
+                _session.ClearSelection();
                 failure = descriptor.ProviderId == MidiProviderId
                     ? "Nothing was armed because Windows could not open that MIDI input. Close any application that has exclusive use of the MIDI port, click Refresh, and try again."
-                    : "Nothing was armed. Release every keyboard and controller control, then try again with the mouse; refresh the device list if everything is already neutral.";
+                    : captureFailure ?? "Nothing was armed. Release every keyboard and controller control, then try again with the mouse; refresh the device list if everything is already neutral.";
             }
             else
             {
@@ -683,7 +705,7 @@ public sealed partial class DeviceAwareControllerRuntime : IControllerRuntime
         RuntimeControlUpdate[] restoredControls;
         lock (_gate)
         {
-            if ((_suspended || _sessionLocked) && !_outputSafetyNeedsAttention)
+            if ((_session.Suspended || _session.Locked) && !_outputSafetyNeedsAttention)
             {
                 return RuntimeOperation.Failed("Wake and unlock Windows before confirming a controller.");
             }
@@ -693,32 +715,32 @@ public sealed partial class DeviceAwareControllerRuntime : IControllerRuntime
                     "An earlier Tappy-owned output release was rejected. Restart Tappy before confirming a controller.");
             }
 
-            if (_candidate is null ||
-                (!_isRememberedReconnect && _engine.Activation.State != ControllerActivationState.AwaitingConfirmation) ||
-                !IsCaptureTargetNeutral(_candidate))
+            if (_session.Candidate is null ||
+                (!_session.Reconnecting && _engine.Activation.State != ControllerActivationState.AwaitingConfirmation) ||
+                !IsCaptureTargetNeutral(_session.Candidate))
             {
                 return RuntimeOperation.Failed(
                     "Confirmation is unavailable until the selected device completes one press and release and all its controls are up.");
             }
 
-            descriptor = _candidate;
+            descriptor = _session.Candidate;
             if (IsProtectedKeyboard(descriptor))
             { return RuntimeOperation.Failed("This keyboard is protected for typing; controller confirmation is blocked."); }
-            var sleepResume = _isRememberedReconnect && _lifecycleResume is { HasSlept: true };
-            var resumeInRehearsal = !sleepResume || _lifecycleResume!.Rehearsal;
+            var sleepResume = _session.Reconnecting && _session.Retention is { HasSlept: true };
+            var resumeInRehearsal = !sleepResume || _session.Retention!.Rehearsal;
             if (!SetConfirmedPersistentId(descriptor, descriptor.PersistentId))
             {
                 return RuntimeOperation.Failed("The device changed or is not neutral. Identification remains unconfirmed.");
             }
 
-            if (_isRememberedReconnect)
+            if (_session.Reconnecting)
             {
                 if (!_engine.Activation.TryRestoreRememberedCandidate())
                 {
                     return RuntimeOperation.Failed("Release every control before the remembered controller resumes.");
                 }
                 _isRehearsal = true;
-                _engine.SetRehearsalMode(true);
+                RecordCleanupResultLocked(OutputOwnership.SetRehearsalMode(true));
             }
             else
             {
@@ -820,25 +842,24 @@ public sealed partial class DeviceAwareControllerRuntime : IControllerRuntime
                 }
             }
 
-            _confirmed = descriptor;
+            _clearedBindings.Clear();
+            _session.Confirm(descriptor);
             _confirmationGeneration++;
+            Scene.Current = null;
+            _engine.ClearRequirements();
             _bankConnectionToken = Guid.NewGuid().ToString("N");
-            _candidate = null;
-            _rememberedReconnect = null;
-            _isRememberedReconnect = false;
-            _startupRestorePersistentId = null;
             // Eligible for a silent startup restore next launch if this same
             // unambiguous device is still connected then; see InitializeAsync.
             _editableProfile.RememberedReconnectPersistentId =
                 descriptor.IsAmbiguous ? null : descriptor.PersistentId;
-            RecordCleanupResultLocked(_engine.SetProfile(_editableProfile.CreateSnapshot()));
+            RecordCleanupResultLocked(OutputOwnership.SetProfile(_editableProfile.CreateSnapshot()));
             _engine.ConnectController(identity);
             if (sleepResume && !_outputSafetyNeedsAttention)
             {
                 _isRehearsal = resumeInRehearsal;
-                RecordCleanupResultLocked(_engine.SetRehearsalMode(resumeInRehearsal));
+                RecordCleanupResultLocked(OutputOwnership.SetRehearsalMode(resumeInRehearsal));
             }
-            _lifecycleResume = null;
+            _session.Retention = null;
             restoredControls = CreateControlUpdatesLocked(controller, isSnapshot: true);
         }
 
@@ -863,14 +884,16 @@ public sealed partial class DeviceAwareControllerRuntime : IControllerRuntime
         RuntimeControlUpdate[] updates;
         lock (_gate)
         {
-            if (_disposed || _confirmed is null || _isRememberedReconnect || _suspended || _sessionLocked ||
-                _outputSafetyNeedsAttention || !RazerTartarusLayout.Matches(_confirmed.ProviderId, _confirmed.VendorId, _confirmed.ProductId) ||
-                bank is < 1 or > 8 || FindEditableController(_confirmed.PersistentId) is not { } controller || controller.Layers.Count < bank)
+            if (_disposed || _session.Confirmed is null || _session.Reconnecting || _session.Suspended || _session.Locked ||
+                _outputSafetyNeedsAttention || !RazerTartarusLayout.Matches(_session.Confirmed.ProviderId, _session.Confirmed.VendorId, _session.Confirmed.ProductId) ||
+                bank is < 1 or > 8 || FindEditableController(_session.Confirmed.PersistentId) is not { } controller || controller.Layers.Count < bank)
             { return RuntimeOperation.Failed("Confirm the original Razer Tartarus before choosing a keymap."); }
-            var session = new ControllerSessionId(_confirmed.SessionId);
+            var session = new ControllerSessionId(_session.Confirmed.SessionId);
             if (_engine.InputStates.GetPressedControls(session).Count != 0)
             { return RuntimeOperation.Failed("Release the Tartarus controls before changing keymaps."); }
             var layer = controller.Layers[bank - 1];
+            if (_engine.HasLatchedToggle(session))
+            { return RuntimeOperation.Failed("Release active toggles or enter Rehearsal before changing banks."); }
             if (!_engine.SetActiveLayer(session, layer.Id))
             { return RuntimeOperation.Failed("The Tartarus session is no longer connected."); }
             controller.ActiveLayerId = layer.Id;
@@ -893,11 +916,11 @@ public sealed partial class DeviceAwareControllerRuntime : IControllerRuntime
             if (_tartarusIndicatorOutput is null)
             { return RuntimeOperation.Failed("Tartarus LED synchronization is unavailable in this session. No indicator commands were sent."); }
             if (!CanSyncTartarusLocked() || _tartarusLedSyncPending ||
-                FindEditableController(_confirmed!.PersistentId) is not { } controller)
+                FindEditableController(_session.Confirmed!.PersistentId) is not { } controller)
             { return RuntimeOperation.Failed("Confirm an available original Tartarus before syncing its bank LEDs. A sync may already be running."); }
             var bank = controller.Layers.FindIndex(l => l.Id == controller.ActiveLayerId) + 1;
             if (bank is < 1 or > 8) { return RuntimeOperation.Failed("This bank has no Tartarus indicator pattern."); }
-            persistentId = _confirmed.PersistentId;
+            persistentId = _session.Confirmed.PersistentId;
             generation = _confirmationGeneration; revision = _tartarusKeymapRevision;
             mask = RazerTartarusLayout.IndicatorMask(bank);
             _tartarusVerifiedLedMask = null;
@@ -907,7 +930,7 @@ public sealed partial class DeviceAwareControllerRuntime : IControllerRuntime
         {
             lock (_gate)
             {
-                return CanSyncTartarusLocked() && _confirmed!.PersistentId == persistentId &&
+                return CanSyncTartarusLocked() && _session.Confirmed!.PersistentId == persistentId &&
                 _confirmationGeneration == generation && _tartarusKeymapRevision == revision;
             }
         }
@@ -931,9 +954,9 @@ public sealed partial class DeviceAwareControllerRuntime : IControllerRuntime
         return result;
     }
 
-    private bool CanSyncTartarusLocked() => !_disposed && _confirmed is not null && !_suspended && !_sessionLocked &&
-        !_isRememberedReconnect && !_outputSafetyNeedsAttention && !IsProtectedKeyboard(_confirmed) &&
-        RazerTartarusLayout.Matches(_confirmed.ProviderId, _confirmed.VendorId, _confirmed.ProductId);
+    private bool CanSyncTartarusLocked() => !_disposed && _session.Confirmed is not null && !_session.Suspended && !_session.Locked &&
+        !_session.Reconnecting && !_outputSafetyNeedsAttention && !IsProtectedKeyboard(_session.Confirmed) &&
+        RazerTartarusLayout.Matches(_session.Confirmed.ProviderId, _session.Confirmed.VendorId, _session.Confirmed.ProductId);
 
     public RuntimeOperation AssignMapping(string controlId, string outputKey)
     {
@@ -1004,12 +1027,12 @@ public sealed partial class DeviceAwareControllerRuntime : IControllerRuntime
                     "An earlier Tappy-owned output release was rejected. Rehearsal Mode remains on; restart Tappy before assigning or arming output.");
             }
 
-            if (_confirmed is null)
+            if (_session.Confirmed is null)
             {
                 return RuntimeOperation.Failed("Select, identify, release, and confirm a spare controller before assigning it.");
             }
 
-            var controller = FindEditableController(_confirmed.PersistentId);
+            var controller = FindEditableController(_session.Confirmed.PersistentId);
             if (controller is null)
             {
                 return RuntimeOperation.Failed("The confirmed controller has no profile. Nothing was changed.");
@@ -1019,7 +1042,7 @@ public sealed partial class DeviceAwareControllerRuntime : IControllerRuntime
             var id = new ControlId(controlId);
             if (CombinationRequiresRunOnce(controller, id) && pressAction.Mode == KeyboardActionMode.HoldUntilRelease)
             { return RuntimeOperation.Failed("This button participates in a combination. Choose Run once when pressed, not hold/repeat; combination gestures execute on release."); }
-            if (_confirmed.ProviderId == LogitechG13ProviderId &&
+            if (_session.Confirmed.ProviderId == LogitechG13ProviderId &&
                 !LogitechG13InputProvider.SupportedControls.Any(item => item.ControlId == id) && !controller.Combinations.Any(c => c.ControlId == id))
             {
                 return RuntimeOperation.Failed("That control does not belong to the confirmed Logitech G13 layout.");
@@ -1039,10 +1062,10 @@ public sealed partial class DeviceAwareControllerRuntime : IControllerRuntime
             binding.PressSequence = new ControllerActionSequenceDefinition();
             binding.ReleaseSequence = new ControllerActionSequenceDefinition();
             EnsureObservedLayout(controller, id);
-            if (!RecordCleanupResultLocked(_engine.SetProfile(_editableProfile.CreateSnapshot())))
+            if (!RecordCleanupResultLocked(OutputOwnership.SetProfile(_editableProfile.CreateSnapshot())))
             {
                 _isRehearsal = true;
-                _ = _engine.SetRehearsalMode(true);
+                RecordCleanupResultLocked(OutputOwnership.SetRehearsalMode(true));
                 return RuntimeOperation.Failed(
                     "The mapping was updated, but Windows rejected a prior Tappy-owned output release. Rehearsal Mode remains on; restart Tappy before arming output.");
             }
@@ -1058,8 +1081,8 @@ public sealed partial class DeviceAwareControllerRuntime : IControllerRuntime
         ObjectDisposedException.ThrowIf(_disposed, this);
         lock (_gate)
         {
-            if (_confirmed is null || string.IsNullOrWhiteSpace(controlId) || controlId == TargusKeypadLayout.TripleZeroReference ||
-                FindEditableController(_confirmed.PersistentId) is not { } controller ||
+            if (_session.Confirmed is null || string.IsNullOrWhiteSpace(controlId) || controlId == TargusKeypadLayout.TripleZeroReference ||
+                FindEditableController(_session.Confirmed.PersistentId) is not { } controller ||
                 !controller.Layout.Rows.SelectMany(row => row.Controls)
                     .Any(control => control.ControlId?.Value == controlId))
             {
@@ -1070,8 +1093,8 @@ public sealed partial class DeviceAwareControllerRuntime : IControllerRuntime
             if (report is null) { return null; }
             EnsureObservedLayout(controller, new ControlId(report));
             return new ControllerAssignmentEditContext(
-                new ControllerAssignmentTarget(_confirmed.SessionId, _confirmed.PersistentId,
-                    _confirmed.ProviderId, controller.ActiveLayerId, report, _confirmationGeneration),
+                new ControllerAssignmentTarget(_session.Confirmed.SessionId, _session.Confirmed.PersistentId,
+                    _session.Confirmed.ProviderId, controller.ActiveLayerId, report, _confirmationGeneration),
                 GetControllerActionReport(report));
         }
     }
@@ -1105,11 +1128,11 @@ public sealed partial class DeviceAwareControllerRuntime : IControllerRuntime
     }
 
     private bool IsCurrentAssignmentTargetLocked(ControllerAssignmentTarget target) =>
-        _confirmed is not null && target.ConfirmationGeneration == _confirmationGeneration &&
-        (!IsTargus(_confirmed) || _targusBank.AssignmentReport(target.ControlId) is not null) &&
-        target.ControllerSessionId == _confirmed.SessionId &&
-        target.ControllerPersistentId == _confirmed.PersistentId && target.ProviderId == _confirmed.ProviderId &&
-        FindEditableController(_confirmed.PersistentId) is { } controller &&
+        _session.Confirmed is not null && target.ConfirmationGeneration == _confirmationGeneration &&
+        (!IsTargus(_session.Confirmed) || _targusBank.AssignmentReport(target.ControlId) is not null) &&
+        target.ControllerSessionId == _session.Confirmed.SessionId &&
+        target.ControllerPersistentId == _session.Confirmed.PersistentId && target.ProviderId == _session.Confirmed.ProviderId &&
+        FindEditableController(_session.Confirmed.PersistentId) is { } controller &&
         target.LayerId == controller.ActiveLayerId &&
         controller.Layout.Rows.SelectMany(row => row.Controls)
             .Any(control => control.ControlId?.Value == target.ControlId);
@@ -1133,12 +1156,12 @@ public sealed partial class DeviceAwareControllerRuntime : IControllerRuntime
 
         lock (_gate)
         {
-            if (_confirmed is null)
+            if (_session.Confirmed is null)
             {
                 return null;
             }
 
-            var controller = FindEditableController(_confirmed.PersistentId);
+            var controller = FindEditableController(_session.Confirmed.PersistentId);
             var layer = controller?.Layers.FirstOrDefault(item => item.Id == controller.ActiveLayerId);
             var binding = layer?.Bindings.FirstOrDefault(item =>
                 item.Enabled && item.ControlId.Value == controlId);
@@ -1175,12 +1198,12 @@ public sealed partial class DeviceAwareControllerRuntime : IControllerRuntime
         ArgumentNullException.ThrowIfNull(orderedControlIds);
         lock (_gate)
         {
-            if (_confirmed is null)
+            if (_session.Confirmed is null)
             {
                 return RuntimeOperation.Failed("Confirm a controller before rearranging its squares.");
             }
 
-            var controller = FindEditableController(_confirmed.PersistentId);
+            var controller = FindEditableController(_session.Confirmed.PersistentId);
             if (controller is null)
             {
                 return RuntimeOperation.Failed("The confirmed controller has no editable layout.");
@@ -1203,7 +1226,7 @@ public sealed partial class DeviceAwareControllerRuntime : IControllerRuntime
                 .Where(id => !requested.Contains(id));
             ApplyPresentationOrder(controller.Layout, requested.Concat(retainedAliases).ToArray());
             controller.Normalize();
-            if (!RecordCleanupResultLocked(_engine.SetProfile(_editableProfile.CreateSnapshot())))
+            if (!RecordCleanupResultLocked(OutputOwnership.SetProfile(_editableProfile.CreateSnapshot())))
             {
                 return RuntimeOperation.Failed(
                     "The square order changed locally, but Tappy could not safely publish the updated profile. Restart before arming output.");
@@ -1263,7 +1286,7 @@ public sealed partial class DeviceAwareControllerRuntime : IControllerRuntime
         ArgumentNullException.ThrowIfNull(workspace);
         lock (_gate)
         {
-            if (_confirmed is null || FindEditableController(_confirmed.PersistentId) is not { } controller)
+            if (_session.Confirmed is null || FindEditableController(_session.Confirmed.PersistentId) is not { } controller)
             {
                 return RuntimeOperation.Failed("Confirm a controller before changing its layout workspace.");
             }
@@ -1276,7 +1299,7 @@ public sealed partial class DeviceAwareControllerRuntime : IControllerRuntime
             var requested = workspace.Controls
                 .Select(control => control.ControlId)
                 .ToArray();
-            var visibleIds = definitions.Keys.Where(id => !IsTargus(_confirmed) || !TargusKeypadLayout.IsHiddenPresentationReport(id)).ToArray();
+            var visibleIds = definitions.Keys.Where(id => !IsTargus(_session.Confirmed) || !TargusKeypadLayout.IsHiddenPresentationReport(id)).ToArray();
             if (requested.Length != visibleIds.Length ||
                 requested.Distinct(StringComparer.Ordinal).Count() != requested.Length ||
                 !requested.ToHashSet(StringComparer.Ordinal).SetEquals(visibleIds))
@@ -1311,13 +1334,8 @@ public sealed partial class DeviceAwareControllerRuntime : IControllerRuntime
             }
 
             controller.Normalize();
-            if (!RecordCleanupResultLocked(_engine.SetProfile(_editableProfile.CreateSnapshot())))
-            {
-                return RuntimeOperation.Failed(
-                    "The layout changed locally, but Tappy could not safely publish the updated profile. Restart before arming output.");
-            }
-
-            _engine.ConnectController(controller.Identity);
+            // Presentation edits must preserve presses and in-flight actions.
+            // The next binding change or save snapshots the updated layout.
         }
 
         return RuntimeOperation.Ok("Controller layout updated. Save the profile to retain its positions and sizes.");
@@ -1330,12 +1348,12 @@ public sealed partial class DeviceAwareControllerRuntime : IControllerRuntime
         RuntimeInputDevice confirmed;
         lock (_gate)
         {
-            if (_confirmed is null)
+            if (_session.Confirmed is null)
             {
                 return RuntimeOperation.Failed("Confirm a controller before synchronizing its lights.");
             }
 
-            confirmed = _confirmed;
+            confirmed = _session.Confirmed;
         }
 
         if (confirmed.ProviderId == LogitechG13ProviderId)
@@ -1599,12 +1617,12 @@ public sealed partial class DeviceAwareControllerRuntime : IControllerRuntime
         RuntimeInputDevice confirmed;
         lock (_gate)
         {
-            if (_confirmed is null)
+            if (_session.Confirmed is null)
             {
                 return RuntimeOperation.Failed("Confirm a controller before sending to its OLED display.");
             }
 
-            confirmed = _confirmed;
+            confirmed = _session.Confirmed;
         }
 
         if (MidiControllerModelCatalog.Find(confirmed.ProviderId, confirmed.DisplayName)?.Id !=
@@ -1881,12 +1899,12 @@ public sealed partial class DeviceAwareControllerRuntime : IControllerRuntime
                     "An earlier Tappy-owned output release was rejected. Rehearsal Mode remains on; restart Tappy before assigning or arming output.");
             }
 
-            if (_confirmed is null)
+            if (_session.Confirmed is null)
             {
                 return RuntimeOperation.Failed("Select, identify, release, and confirm a spare controller before assigning it.");
             }
 
-            var controller = FindEditableController(_confirmed.PersistentId);
+            var controller = FindEditableController(_session.Confirmed.PersistentId);
             if (controller is null)
             {
                 return RuntimeOperation.Failed("The confirmed controller has no profile. Nothing was changed.");
@@ -1896,7 +1914,7 @@ public sealed partial class DeviceAwareControllerRuntime : IControllerRuntime
             var id = new ControlId(controlId);
             if (CombinationRequiresRunOnce(controller, id) && !press.IsEmpty && press.Mode != ControllerActionSequenceMode.RunOnce)
             { return RuntimeOperation.Failed("This button participates in a combination. Choose Run once when pressed; held/repeating combination macros are unavailable."); }
-            if (_confirmed.ProviderId == LogitechG13ProviderId &&
+            if (_session.Confirmed.ProviderId == LogitechG13ProviderId &&
                 !LogitechG13InputProvider.SupportedControls.Any(item => item.ControlId == id) && !controller.Combinations.Any(c => c.ControlId == id))
             {
                 return RuntimeOperation.Failed("That control does not belong to the confirmed Logitech G13 layout.");
@@ -1916,10 +1934,10 @@ public sealed partial class DeviceAwareControllerRuntime : IControllerRuntime
             binding.PressSequence = press;
             binding.ReleaseSequence = release;
             EnsureObservedLayout(controller, id);
-            if (!RecordCleanupResultLocked(_engine.SetProfile(_editableProfile.CreateSnapshot())))
+            if (!RecordCleanupResultLocked(OutputOwnership.SetProfile(_editableProfile.CreateSnapshot())))
             {
                 _isRehearsal = true;
-                _ = _engine.SetRehearsalMode(true);
+                RecordCleanupResultLocked(OutputOwnership.SetRehearsalMode(true));
                 return RuntimeOperation.Failed(
                     "The assignment was updated, but cleanup of prior output failed. Rehearsal Mode remains on; restart Tappy before arming output.");
             }
@@ -1931,18 +1949,15 @@ public sealed partial class DeviceAwareControllerRuntime : IControllerRuntime
             $"Mapped this control to {bindingName}. Rehearsal Mode currently {(IsRehearsal ? "suppresses" : "allows")} output.");
     }
 
-    public async Task<RuntimeOperation> SaveProfileAsync(CancellationToken cancellationToken = default)
-    {
-        ObjectDisposedException.ThrowIf(_disposed, this);
-        TappyProfileSnapshot snapshot;
-        lock (_gate)
+    public Task<RuntimeOperation> SaveProfileAsync(CancellationToken cancellationToken = default) =>
+        _profiles.SaveAsync(() =>
         {
-            snapshot = _editableProfile.CreateSnapshot();
-        }
-
-        await _profileStore.SaveAsync(DefaultProfileId, snapshot, cancellationToken).ConfigureAwait(false);
-        return RuntimeOperation.Ok($"Profile saved atomically to {_profileStore.GetProfilePath(DefaultProfileId)}.");
-    }
+            lock (_gate)
+            {
+                ObjectDisposedException.ThrowIf(_disposed, this);
+                return _profileLoaded ? _editableProfile.CreateSnapshot() : null;
+            }
+        }, cancellationToken);
 
     public RuntimeOperation EmergencyStop(string reason)
     {
@@ -1950,21 +1965,21 @@ public sealed partial class DeviceAwareControllerRuntime : IControllerRuntime
         bool releaseSucceeded;
         lock (_gate)
         {
-            _lifecycleResume = null;
-            _rememberedReconnect = null;
-            _isRememberedReconnect = false;
+            _session.Retention = null;
+            _session.Remembered = null;
+            _session.Reconnecting = false;
             // In-memory only, this session: does not touch the persisted profile
             // field, so a clean exit right after this still saves correctly.
-            _startupRestorePersistentId = null;
+            _session.StartupId = null;
+            _clearedBindings.Clear();
             releasedUpdates = CaptureReleasedUpdatesLocked();
-            releaseSucceeded = RecordCleanupResultLocked(_engine.EmergencyStop()) &&
+            releaseSucceeded = RecordCleanupResultLocked(OutputOwnership.EmergencyStop()) &&
                                !_outputSafetyNeedsAttention;
             _engine.Activation.Reset();
             _isRehearsal = true;
-            _engine.SetRehearsalMode(true);
+            RecordCleanupResultLocked(OutputOwnership.SetRehearsalMode(true));
             ClearCaptureTargets();
-            _candidate = null;
-            _confirmed = null;
+            _session.ClearSelection();
         }
 
         PublishReleasedUpdates(releasedUpdates);
@@ -2000,14 +2015,14 @@ public sealed partial class DeviceAwareControllerRuntime : IControllerRuntime
             // input prechecks prevents an input that races disposal from arming a
             // fresh output after this cleanup completes.
             _disposed = true;
-            _lifecycleResume = null;
-            _rememberedReconnect = null;
-            _isRememberedReconnect = false;
+            _gestureTimer?.Dispose();
+            _session.Retention = null;
+            _session.Remembered = null;
+            _session.Reconnecting = false;
             releasedUpdates = CaptureReleasedUpdatesLocked();
-            _confirmed = null;
-            _candidate = null;
+            _session.ClearSelection();
             _isRehearsal = true;
-            RecordCleanupResultLocked(_engine.ResetForLifecycleTransition());
+            RecordCleanupResultLocked(OutputOwnership.ResetForLifecycleTransition());
             _engine.Activation.Reset();
         }
 
@@ -2048,6 +2063,8 @@ public sealed partial class DeviceAwareControllerRuntime : IControllerRuntime
         }
 
         await _keyboardProvider.DisposeAsync().ConfigureAwait(false);
+        // Output is already disarmed. Drain in-flight profile writes before returning.
+        await _profiles.DrainAsync().ConfigureAwait(false);
         if (_actionOutput is IDisposable disposableActionOutput)
         {
             disposableActionOutput.Dispose();
@@ -2063,7 +2080,7 @@ public sealed partial class DeviceAwareControllerRuntime : IControllerRuntime
     {
         lock (_gate)
         {
-            if (IsTargus(_candidate) && _candidate!.PersistentId == eventArgs.Input.PersistentDeviceId)
+            if (IsTargus(_session.Candidate) && _session.Candidate!.PersistentId == eventArgs.Input.PersistentDeviceId)
             {
                 if (TargusBankState.IsNumLock(eventArgs.Input.ControlId.Value)) { return; }
                 _targusBank.Observe(eventArgs.Input.ControlId, eventArgs.Input.Signal.Kind);
@@ -2088,8 +2105,8 @@ public sealed partial class DeviceAwareControllerRuntime : IControllerRuntime
         {
             if (_disposed ||
                 (midiCaptureGeneration is { } generation && _midiProvider?.IsCurrentCapture(generation) != true) ||
-                _candidate?.ProviderId != providerId ||
-                signal.ControllerSessionId != new ControllerSessionId(_candidate.SessionId))
+                _session.Candidate?.ProviderId != providerId ||
+                signal.ControllerSessionId != new ControllerSessionId(_session.Candidate.SessionId))
             {
                 return;
             }
@@ -2097,10 +2114,10 @@ public sealed partial class DeviceAwareControllerRuntime : IControllerRuntime
             _beforeEngineProcess?.Invoke();
             result = _engine.Process(signal);
             state = _engine.Activation.State;
-            if (_isRememberedReconnect)
+            if (_session.Reconnecting)
             {
                 RaiseState(identificationStatus: "Remembered controller restored. Release all controls to finish reconnecting.",
-                    status: _lifecycleResume is { HasSlept: true }
+                    status: _session.Retention is { HasSlept: true }
                         ? "Waking: output waits for button release, then your previous mode resumes."
                         : "Reconnecting in Rehearsal Mode; output remains suppressed.");
                 return;
@@ -2181,7 +2198,7 @@ public sealed partial class DeviceAwareControllerRuntime : IControllerRuntime
         bool cleanupSucceeded;
         lock (_gate)
         {
-            var selected = _confirmed ?? _candidate;
+            var selected = _session.Confirmed ?? _session.Candidate;
             if (_disposed || selected?.ProviderId != MidiProviderId ||
                 selected.SessionId != eventArgs.Descriptor.SessionId ||
                 _midiProvider?.CurrentCaptureGeneration is not null)
@@ -2190,15 +2207,14 @@ public sealed partial class DeviceAwareControllerRuntime : IControllerRuntime
             }
 
             releasedUpdates = CaptureReleasedUpdatesLocked();
-            _rememberedReconnect = _confirmed?.IsAmbiguous == false ? _confirmed :
-                _isRememberedReconnect ? _rememberedReconnect : null;
-            _isRememberedReconnect = false;
-            _confirmed = null;
-            _candidate = null;
+            _session.Remembered = _session.Confirmed?.IsAmbiguous == false ? _session.Confirmed :
+                _session.Reconnecting ? _session.Remembered : null;
+            _session.Reconnecting = false;
+            _session.ClearSelection();
             _isRehearsal = true;
-            cleanupSucceeded = RecordCleanupResultLocked(_engine.SetRehearsalMode(true));
+            cleanupSucceeded = RecordCleanupResultLocked(OutputOwnership.SetRehearsalMode(true));
             cleanupSucceeded = RecordCleanupResultLocked(
-                _engine.DisconnectController(new ControllerSessionId(selected.SessionId))) && cleanupSucceeded;
+                OutputOwnership.DisconnectController(new ControllerSessionId(selected.SessionId))) && cleanupSucceeded;
             _engine.Activation.Reset();
         }
 
@@ -2248,15 +2264,16 @@ public sealed partial class DeviceAwareControllerRuntime : IControllerRuntime
         var presentationId = controlId;
         var canAssign = true;
         var hiddenPresentation = false;
+        bool gestureChanged;
         ControllerBankRequest? bankRequest = null;
         lock (_gate)
         {
             if (_disposed ||
                 (midiCaptureGeneration is { } generation && _midiProvider?.IsCurrentCapture(generation) != true) ||
-                _confirmed is null ||
-                _confirmed.ProviderId != providerId || IsProtectedKeyboard(_confirmed) ||
-                controllerSessionId != new ControllerSessionId(_confirmed.SessionId) ||
-                persistentDeviceId != _confirmed.PersistentId)
+                _session.Confirmed is null ||
+                _session.Confirmed.ProviderId != providerId || IsProtectedKeyboard(_session.Confirmed) ||
+                controllerSessionId != new ControllerSessionId(_session.Confirmed.SessionId) ||
+                persistentDeviceId != _session.Confirmed.PersistentId)
             {
                 return;
             }
@@ -2264,9 +2281,14 @@ public sealed partial class DeviceAwareControllerRuntime : IControllerRuntime
             _beforeEngineProcess?.Invoke();
             // Num Lock is also emitted around ordinary keys on this keypad.
             // Preserve old bindings, but never execute ambiguous synchronization reports.
-            if (IsTargus(_confirmed) && TargusBankState.IsNumLock(controlId.Value)) { return; }
-            var bankChanged = IsTargus(_confirmed) && !signal.IsCleanup && _targusBank.Observe(controlId, signal.Kind);
+            if (IsTargus(_session.Confirmed) && TargusBankState.IsNumLock(controlId.Value)) { return; }
+            var bankChanged = IsTargus(_session.Confirmed) && !signal.IsCleanup && _targusBank.Observe(controlId, signal.Kind);
+            if (analogRawValue is >= 0 and <= 127 && signal.Kind == ControlSignalKind.Press)
+                signal = signal with { AbsoluteMidiValue = analogRawValue };
+            var previousGesture = _engine.GestureStatus;
             result = _engine.Process(signal);
+            if (_engine.NeedsGestureTick) { ScheduleGestureTickLocked(); }
+            gestureChanged = previousGesture != _engine.GestureStatus;
             if (result.BankControl is { } command && GetBankEndpoint() is { } source)
             { bankRequest = new ControllerBankRequest(source, command); }
             eventCount = Interlocked.Increment(ref _aggregateEventCount);
@@ -2286,7 +2308,7 @@ public sealed partial class DeviceAwareControllerRuntime : IControllerRuntime
             }
 
             simultaneous = _engine.InputStates.GetPressedControls(controllerSessionId).Count;
-            if (IsTargus(_confirmed))
+            if (IsTargus(_session.Confirmed))
             {
                 hiddenPresentation = TargusKeypadLayout.IsHiddenPresentationReport(controlId.Value);
                 effectiveDisplayName = ResolveDisplayName(controller, presentationId, displayName);
@@ -2298,11 +2320,12 @@ public sealed partial class DeviceAwareControllerRuntime : IControllerRuntime
             {
                 _outputSafetyNeedsAttention = true;
                 _isRehearsal = true;
-                _ = _engine.SetRehearsalMode(true);
+                RecordCleanupResultLocked(OutputOwnership.SetRehearsalMode(true));
             }
         }
 
         // Routing may acquire another runtime's gate. Never invoke it while this gate is held.
+        if (gestureChanged) { RaiseState(); }
         if (bankRequest is not null) { BankControlRequested?.Invoke(this, bankRequest); }
         if (result.TriggeredCombination is { } combinationId)
         {
@@ -2409,15 +2432,15 @@ public sealed partial class DeviceAwareControllerRuntime : IControllerRuntime
                     : new RuntimeInputDevice(providerId, changedDescriptor);
                 selectionWasRemoved = wasCaptureTarget ||
                                       (removed is not null &&
-                                       ((_confirmed?.ProviderId == providerId &&
-                                         _confirmed.SessionHandle == removed.SessionHandle) ||
-                                        (_candidate?.ProviderId == providerId &&
-                                         _candidate.SessionHandle == removed.SessionHandle)));
+                                       ((_session.Confirmed?.ProviderId == providerId &&
+                                         _session.Confirmed.SessionHandle == removed.SessionHandle) ||
+                                        (_session.Candidate?.ProviderId == providerId &&
+                                         _session.Candidate.SessionHandle == removed.SessionHandle)));
                 if (selectionWasRemoved)
                 {
                     _targusBank.Reset();
                     releasedUpdates = CaptureReleasedUpdatesLocked();
-                    if (!_suspended && !_sessionLocked) { _lifecycleResume = null; }
+                    if (!_session.Suspended && !_session.Locked) { _session.Retention = null; }
                     // A multi-interface device (e.g. Razer Tartarus) reports each of its
                     // own interfaces arriving separately even when it was never
                     // unplugged, which Windows/Tappy's own provider report as this same
@@ -2431,38 +2454,37 @@ public sealed partial class DeviceAwareControllerRuntime : IControllerRuntime
                     // instead of demanding a manual re-identification for what is almost
                     // always the device's own startup enumeration settling.
                     membershipChangeWasBenignStartupNoise = selectedMembershipChanged &&
-                        _confirmed is null && _isRememberedReconnect && _candidate is { IsAmbiguous: false };
+                        _session.Confirmed is null && _session.Reconnecting && _session.Candidate is { IsAmbiguous: false };
                     if (selectedMembershipChanged && !membershipChangeWasBenignStartupNoise)
                     {
-                        _rememberedReconnect = null;
+                        _session.Remembered = null;
                     }
-                    else if (_confirmed is { IsAmbiguous: false })
+                    else if (_session.Confirmed is { IsAmbiguous: false })
                     {
-                        _rememberedReconnect = _confirmed;
+                        _session.Remembered = _session.Confirmed;
                     }
                     else if (membershipChangeWasBenignStartupNoise)
                     {
-                        _rememberedReconnect = _candidate;
+                        _session.Remembered = _session.Candidate;
                     }
-                    _isRememberedReconnect = false;
-                    var selected = _confirmed ?? _candidate ?? removed;
+                    _session.Reconnecting = false;
+                    var selected = _session.Confirmed ?? _session.Candidate ?? removed;
                     if (selected is not null)
                     {
                         sessionToDisconnect = new ControllerSessionId(selected.SessionId);
                     }
 
-                    _confirmed = null;
-                    _candidate = null;
+                    _session.ClearSelection();
                     _isRehearsal = true;
                     outputReleaseSucceeded = RecordCleanupResultLocked(
-                        _engine.SetRehearsalMode(true));
+                        OutputOwnership.SetRehearsalMode(true));
                     _engine.Activation.Reset();
                 }
             }
 
             if (changedDescriptor is { } descriptor)
             {
-                var cleanup = _engine.DisconnectController(new ControllerSessionId(descriptor.SessionId));
+                var cleanup = OutputOwnership.DisconnectController(new ControllerSessionId(descriptor.SessionId));
                 lock (_gate)
                 {
                     outputReleaseSucceeded = RecordCleanupResultLocked(cleanup) && !_outputSafetyNeedsAttention;
@@ -2471,7 +2493,7 @@ public sealed partial class DeviceAwareControllerRuntime : IControllerRuntime
             }
             else if (sessionToDisconnect is { } selectedSession)
             {
-                var cleanup = _engine.DisconnectController(selectedSession);
+                var cleanup = OutputOwnership.DisconnectController(selectedSession);
                 lock (_gate)
                 {
                     outputReleaseSucceeded = RecordCleanupResultLocked(cleanup) && !_outputSafetyNeedsAttention;
@@ -2526,20 +2548,7 @@ public sealed partial class DeviceAwareControllerRuntime : IControllerRuntime
             lock (_gate)
             {
                 if (_disposed) { return; }
-                if (eventArgs.Signal == WindowsLifecycleSignal.Resuming) { _suspended = false; }
-                else { _sessionLocked = false; }
-                if (_suspended || _sessionLocked) { return; }
-
-                if (_lifecycleResume is { HasSlept: true } paused && !_outputSafetyNeedsAttention)
-                {
-                    _rememberedReconnect = paused.Device;
-                }
-                else
-                {
-                    // A standalone Windows lock retains the existing manual-rearm
-                    // policy. Only an observed sleep/wake cycle restores normal mode.
-                    _lifecycleResume = null;
-                }
+                if (!_session.Resume(eventArgs.Signal, _outputSafetyNeedsAttention)) { return; }
             }
 
             PollRememberedReconnect();
@@ -2559,45 +2568,23 @@ public sealed partial class DeviceAwareControllerRuntime : IControllerRuntime
                 if (_disposed) { return; }
                 var shutdown = eventArgs.Signal is WindowsLifecycleSignal.ShutdownRequested or WindowsLifecycleSignal.Shutdown;
                 _targusBank.Reset();
-                if (shutdown)
-                {
-                    _lifecycleResume = null;
-                }
-                else
-                {
-                    if (_lifecycleResume is null && _confirmed is { IsAmbiguous: false } device)
-                    {
-                        _lifecycleResume = new LifecycleResumeSession(device, _isRehearsal, false);
-                    }
-                    if (eventArgs.Signal == WindowsLifecycleSignal.Suspending)
-                    {
-                        _suspended = true;
-                        if (_lifecycleResume is { } retained)
-                        {
-                            _lifecycleResume = retained with { HasSlept = true };
-                        }
-                    }
-                    else { _sessionLocked = true; }
-                }
-                _rememberedReconnect = null;
-                _isRememberedReconnect = false;
-                releasedUpdates = _lifecycleResume is { HasSlept: true } presentation
+                _session.Pause(eventArgs.Signal, shutdown, _isRehearsal);
+                releasedUpdates = _session.Retention is { HasSlept: true } presentation
                     ? CreateControlUpdatesLocked(FindEditableController(presentation.Device.PersistentId), isSnapshot: true)
                     : CaptureReleasedUpdatesLocked();
-                releaseSucceeded = RecordCleanupResultLocked(_engine.ResetForLifecycleTransition()) &&
+                releaseSucceeded = RecordCleanupResultLocked(OutputOwnership.ResetForLifecycleTransition()) &&
                                    !_outputSafetyNeedsAttention;
                 _engine.Activation.Reset();
-                _isRehearsal = _lifecycleResume is { HasSlept: true } saved ? saved.Rehearsal : true;
-                _engine.SetRehearsalMode(true);
+                _isRehearsal = _session.Retention is { HasSlept: true } saved ? saved.Rehearsal : true;
+                RecordCleanupResultLocked(OutputOwnership.SetRehearsalMode(true));
                 ClearCaptureTargets();
-                _candidate = null;
-                _confirmed = null;
+                _session.ClearSelection();
             }
 
             PublishReleasedUpdates(releasedUpdates);
             if (releaseSucceeded)
             {
-                if (_lifecycleResume is { HasSlept: true })
+                if (_session.Retention is { HasSlept: true })
                 {
                     RaiseState(
                         identificationStatus: "Controller retained while Windows sleeps. No setup will be needed on wake.",
@@ -2637,18 +2624,17 @@ public sealed partial class DeviceAwareControllerRuntime : IControllerRuntime
                 return;
             }
 
-            _lifecycleResume = null;
-            _rememberedReconnect = null;
-            _isRememberedReconnect = false;
+            _session.Retention = null;
+            _session.Remembered = null;
+            _session.Reconnecting = false;
             releasedUpdates = CaptureReleasedUpdatesLocked();
-            releaseSucceeded = RecordCleanupResultLocked(_engine.ResetForLifecycleTransition()) &&
+            releaseSucceeded = RecordCleanupResultLocked(OutputOwnership.ResetForLifecycleTransition()) &&
                                !_outputSafetyNeedsAttention;
             _engine.Activation.Reset();
             _isRehearsal = true;
-            _engine.SetRehearsalMode(true);
+            RecordCleanupResultLocked(OutputOwnership.SetRehearsalMode(true));
             ClearCaptureTargets();
-            _candidate = null;
-            _confirmed = null;
+            _session.ClearSelection();
         }
 
         PublishReleasedUpdates(releasedUpdates);
@@ -2679,18 +2665,17 @@ public sealed partial class DeviceAwareControllerRuntime : IControllerRuntime
                 return;
             }
 
-            _lifecycleResume = null;
-            _rememberedReconnect = null;
-            _isRememberedReconnect = false;
+            _session.Retention = null;
+            _session.Remembered = null;
+            _session.Reconnecting = false;
             releasedUpdates = CaptureReleasedUpdatesLocked();
-            _ = _engine.EmergencyStop();
+            RecordCleanupResultLocked(OutputOwnership.EmergencyStop());
             _engine.Activation.Reset();
             _isRehearsal = true;
-            _ = _engine.SetRehearsalMode(true);
+            RecordCleanupResultLocked(OutputOwnership.SetRehearsalMode(true));
             _outputSafetyNeedsAttention = true;
             ClearCaptureTargets();
-            _candidate = null;
-            _confirmed = null;
+            _session.ClearSelection();
         }
 
         PublishReleasedUpdates(releasedUpdates);
@@ -2702,7 +2687,7 @@ public sealed partial class DeviceAwareControllerRuntime : IControllerRuntime
 
     private RuntimeControlUpdate[] CaptureReleasedUpdatesLocked()
     {
-        var confirmed = _confirmed;
+        var confirmed = _session.Confirmed;
         if (confirmed is null)
         {
             return [];
@@ -2724,7 +2709,7 @@ public sealed partial class DeviceAwareControllerRuntime : IControllerRuntime
                 persistentId ?? controller?.Identity.PersistentId?.Value ?? string.Empty,
                 control.Value,
                 _controlLabels.GetValueOrDefault(control, control.Value),
-                preserveHeld && _confirmed is not null && _engine.InputStates.GetPressedControls(new ControllerSessionId(_confirmed.SessionId))
+                preserveHeld && _session.Confirmed is not null && _engine.InputStates.GetPressedControls(new ControllerSessionId(_session.Confirmed.SessionId))
                     .Any(id => id == control),
                 false,
                 PresentationBindingLabelLocked(controller, control),
@@ -2764,7 +2749,7 @@ public sealed partial class DeviceAwareControllerRuntime : IControllerRuntime
         if (!result.OutputReleaseSucceeded)
         {
             _outputSafetyNeedsAttention = true;
-            _lifecycleResume = null;
+            _session.Retention = null;
             _isRehearsal = true;
         }
 
@@ -2804,14 +2789,14 @@ public sealed partial class DeviceAwareControllerRuntime : IControllerRuntime
         int? tartarusLedMask;
         lock (_gate)
         {
-            rememberedReconnect = _isRememberedReconnect;
-            lifecyclePaused = _confirmed is null && _lifecycleResume is { HasSlept: true };
+            rememberedReconnect = _session.Reconnecting;
+            lifecyclePaused = _session.Confirmed is null && _session.Retention is { HasSlept: true };
             confirmed = PresentedControllerLocked();
-            waitingForReconnect = confirmed is null && _candidate is null && _rememberedReconnect is not null &&
-                _lifecycleResume is null && !_outputSafetyNeedsAttention;
+            waitingForReconnect = confirmed is null && _session.Candidate is null && _session.Remembered is not null &&
+                _session.Retention is null && !_outputSafetyNeedsAttention;
             controller = confirmed is null ? null : FindEditableController(confirmed.PersistentId);
             retainedControls = lifecyclePaused ? CreateControlUpdatesLocked(controller, isSnapshot: true) : null;
-            identificationCaptureActive = _candidate is not null;
+            identificationCaptureActive = _session.Candidate is not null;
             optionalCapabilityWarning = _optionalCapabilityWarning;
             bankLabel = IsTargus(confirmed) ? _targusBank.Label : null;
             numLockOn = IsTargus(confirmed) ? _targusBank.NumLockOn : null;
@@ -2839,7 +2824,7 @@ public sealed partial class DeviceAwareControllerRuntime : IControllerRuntime
                 confirmed is null ? "Choose and identify a spare controller." : "Controller confirmed."),
             activeControllerLabel ?? confirmed?.DisplayName ?? "No controller confirmed",
             activeLayerName ?? controller?.Layers.FirstOrDefault(item => item.Id == controller.ActiveLayerId)?.Name ?? "Layer 1",
-            mappingStatus ?? (lifecyclePaused ? "Output paused; your previous operating mode will return after wake and release." :
+            mappingStatus ?? _engine.GestureStatus ?? (lifecyclePaused ? "Output paused; your previous operating mode will return after wake and release." :
                 IsRehearsal ? "Rehearsal Mode suppresses output." : "Normal output is enabled for confirmed mappings."),
             effectiveStatus,
             sourceLabel ?? (controller is null ? "Effective: Pass-through" : SourceLabel(controller)),
@@ -2861,7 +2846,7 @@ public sealed partial class DeviceAwareControllerRuntime : IControllerRuntime
     private static bool IsTargus(RuntimeInputDevice? device) => device is not null &&
         TargusKeypadLayout.Matches(device.ProviderId, device.VendorId, device.ProductId);
 
-    private string? AssignmentReportLocked(string physicalId) => IsTargus(_confirmed)
+    private string? AssignmentReportLocked(string physicalId) => IsTargus(_session.Confirmed)
         ? _targusBank.AssignmentReport(physicalId) : physicalId;
 
     private string PresentationBindingLabelLocked(ControllerProfile? controller, ControlId physicalId)
@@ -2873,10 +2858,36 @@ public sealed partial class DeviceAwareControllerRuntime : IControllerRuntime
     }
 
     private RuntimeInputDevice? PresentedControllerLocked() =>
-        _confirmed ?? (_isRememberedReconnect ? _candidate : null) ??
-        (_lifecycleResume is { HasSlept: true } paused ? paused.Device : null);
+        _session.Confirmed ?? (_session.Reconnecting ? _session.Candidate : null) ??
+        (_session.Retention is { HasSlept: true } paused ? paused.Device : null);
 
     private sealed record LifecycleResumeSession(RuntimeInputDevice Device, bool Rehearsal, bool HasSlept);
+
+    internal string? RememberedId
+    {
+        get { lock (_gate) { return _editableProfile.RememberedReconnectPersistentId; } }
+    }
+
+    internal int? SavedAssignmentCount(string id)
+    {
+        lock (_gate)
+        {
+            var profile = FindEditableController(id);
+            return profile is null ? null : profile.Layers.Sum(layer => layer.Bindings.Count) + profile.BankControls.Count;
+        }
+    }
+
+    internal void RetireDuplicateRestore(string id)
+    {
+        lock (_gate)
+        {
+            if (_editableProfile.RememberedReconnectPersistentId == id)
+            {
+                _editableProfile.RememberedReconnectPersistentId = null;
+                _session.StartupId = null;
+            }
+        }
+    }
 
     private ControllerProfile? FindEditableController(string persistentId) =>
         _editableProfile.Controllers.FirstOrDefault(controller =>
@@ -2891,7 +2902,8 @@ public sealed partial class DeviceAwareControllerRuntime : IControllerRuntime
 
         var bankControl = controller.BankControls.FirstOrDefault(item => item.ControlId == controlId);
         var layer = controller.Layers.FirstOrDefault(item => item.Id == controller.ActiveLayerId);
-        return bankControl?.Label ?? layer?.Bindings.FirstOrDefault(item => item.ControlId == controlId)?.Name ?? "Unassigned";
+        var binding = layer?.Bindings.FirstOrDefault(item => item.ControlId == controlId);
+        return bankControl?.Label ?? (binding is { Enabled: false } ? $"Disabled · {binding.Name}" : binding?.Name ?? "Unassigned");
     }
 
     private static ControllerActionSequenceDefinition KeyboardActionToSequence(
@@ -2940,6 +2952,8 @@ public sealed partial class DeviceAwareControllerRuntime : IControllerRuntime
             result.GridRows = current.GridRows;
             result.SnapToGrid = current.SnapToGrid;
             result.IsLayoutLocked = current.IsLayoutLocked;
+            result.Zoom = current.Zoom;
+            result.PhotoPaneWidth = current.PhotoPaneWidth;
         }
         var canonicalControls = result.Rows
             .SelectMany(row => row.Controls)
@@ -3162,16 +3176,21 @@ public sealed partial class DeviceAwareControllerRuntime : IControllerRuntime
         _midiProvider?.ClearCaptureTarget();
     }
 
-    private bool SetCaptureTarget(RuntimeInputDevice device) =>
-        device.ProviderId switch
+    private bool SetCaptureTarget(RuntimeInputDevice device) => SetCaptureTarget(device, out _);
+
+    private bool SetCaptureTarget(RuntimeInputDevice device, out string? failureReason)
+    {
+        failureReason = null;
+        return device.ProviderId switch
         {
-            KeyboardProviderId => _keyboardProvider.SetCaptureTarget(device.SessionHandle),
+            KeyboardProviderId => _keyboardProvider.SetCaptureTarget(device.SessionHandle, out failureReason),
             LogitechG13ProviderId when _logitechG13Provider is not null =>
                 _logitechG13Provider.SetCaptureTarget(device.SessionHandle),
             MidiProviderId when _midiProvider is not null && device.MidiDeviceId is { } midiDeviceId =>
                 _midiProvider.SetCaptureTarget(midiDeviceId),
             _ => false,
         };
+    }
 
     private bool SetConfirmedPersistentId(RuntimeInputDevice device, string persistentId) =>
         device.ProviderId switch
@@ -3195,7 +3214,7 @@ public sealed partial class DeviceAwareControllerRuntime : IControllerRuntime
             _ => false,
         };
 
-    private static ControllerLayoutDefinition CreateLogitechG13Layout()
+    internal static ControllerLayoutDefinition CreateLogitechG13Layout()
     {
         var definitions = LogitechG13InputProvider.SupportedControls
             .ToDictionary(item => item.Control);
@@ -3334,11 +3353,9 @@ public sealed partial class DeviceAwareControllerRuntime : IControllerRuntime
             return "An assignment cannot contain more than 500 action steps.";
         }
 
-        if (sequence.Mode == ControllerActionSequenceMode.RepeatWhileHeld &&
-            sequence.Steps.Any(step => step.Type is ControllerActionStepType.LaunchProgram or
-                ControllerActionStepType.PowerShellCommand))
+        if (SequenceLimits.Validate(sequence.Mode, sequence.Steps.Select(s => (s.Type, s.DurationMs, s.Value.Length))) is { } issue)
         {
-            return "Program and PowerShell actions cannot repeat while held.";
+            return issue;
         }
 
         foreach (var step in sequence.Steps)
@@ -3558,4 +3575,33 @@ public sealed partial class DeviceAwareControllerRuntime : IControllerRuntime
         internal bool HasSameLiveIdentity(RuntimeInputDevice other) =>
             ProviderId == other.ProviderId && SessionId == other.SessionId;
     }
+
+    internal string ReadinessStatus()
+    {
+        lock (_gate)
+        {
+            if (_outputSafetyNeedsAttention) { return "Output cleanup needs attention. Restart Tappy."; }
+            if (_restoring) { return "Restoring profile. Identify again after restore."; }
+            if (!_initialized || !_profileLoaded) { return "Waiting for profile and input initialization."; }
+            if (_session.Locked || _session.Suspended) { return "Paused until unlock or resume."; }
+            if (_session.Confirmed is not null) { return _isRehearsal ? "Confirmed in Rehearsal" : "Confirmed with live output"; }
+            if (_session.Reconnecting) { return "Reconnecting. Release all controls to finish."; }
+            if (_session.Candidate is not null) { return "Identification in progress. Complete confirmation."; }
+            var id = _session.Remembered?.PersistentId ?? _session.StartupId;
+            if (id is null) { return "Unclaimed. Identify a device to begin."; }
+            var matches = _devices.Where(d => d.PersistentId == id).ToArray();
+            if (matches.Length == 0) { return "Waiting for saved device. Check connection and original port."; }
+            if (matches.Any(IsProtectedKeyboard)) { return "Typing protection blocks capture."; }
+            if (matches.Length != 1 || matches[0].IsAmbiguous) { return "Ambiguous identity. Identify manually."; }
+            if (_captureBlockedId == id)
+            {
+                return matches[0].ProviderId == KeyboardProviderId
+                    ? "Capture blocked. Release keys on all keyboards and wait for retry."
+                    : "Capture blocked. Check device access and close other applications using the port.";
+            }
+            return "Waiting for a compatible profile and device. Identify again if this persists.";
+        }
+    }
+
+    private string? _captureBlockedId;
 }
