@@ -3,6 +3,12 @@ using Tappy.Windows.Input;
 
 namespace Tappy.Windows.Tests;
 
+// Identity discovery waits for bounded worker-thread lookups. Keep unrelated
+// parallel fixtures from consuming the worker pool on small CI runners.
+[CollectionDefinition("WinMM inventory", DisableParallelization = true)]
+public sealed class WinMmInventoryCollection { }
+
+[Collection("WinMM inventory")]
 public sealed class WinMmMidiInputProviderTests
 {
     [Theory]
@@ -153,6 +159,7 @@ public sealed class WinMmMidiInputProviderTests
         var resolutions = 0;
         await using var provider = new WinMmMidiInputProvider(
             backend,
+            monitorInterval: Timeout.InfiniteTimeSpan,
             containerIdResolver: new FakeContainerIdResolver(_ => { resolutions++; return Guid.NewGuid(); }),
             deviceInterfacePathResolver: _ => "fake-path");
 
