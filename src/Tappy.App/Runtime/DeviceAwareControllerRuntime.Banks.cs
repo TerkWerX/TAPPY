@@ -15,19 +15,19 @@ public sealed partial class DeviceAwareControllerRuntime
     {
         lock (_gate)
         {
-            if (_disposed || _confirmed is null || _candidate is not null ||
-                _isRememberedReconnect || _suspended || _sessionLocked || _outputSafetyNeedsAttention ||
-                IsProtectedKeyboard(_confirmed) || FindEditableController(_confirmed.PersistentId) is not { } controller)
+            if (_disposed || _session.Confirmed is null || _session.Candidate is not null ||
+                _session.Reconnecting || _session.Suspended || _session.Locked || _outputSafetyNeedsAttention ||
+                IsProtectedKeyboard(_session.Confirmed) || FindEditableController(_session.Confirmed.PersistentId) is not { } controller)
             { return null; }
-            var tartarus = RazerTartarusLayout.Matches(_confirmed.ProviderId, _confirmed.VendorId, _confirmed.ProductId);
+            var tartarus = RazerTartarusLayout.Matches(_session.Confirmed.ProviderId, _session.Confirmed.VendorId, _session.Confirmed.ProductId);
             string[] colors = ["Yellow", "Green", "Blue", "Yellow + green", "Yellow + blue", "Green + blue", "All three", "All off"];
             var banks = controller.Layers.Select((layer, i) => new ControllerBankChoice(layer.Id,
                 tartarus && i < colors.Length ? $"{i + 1} · {colors[i]}" : $"{i + 1} · {layer.Name}")).ToArray();
-            var choice = ToChoice(_confirmed);
+            var choice = ToChoice(_session.Confirmed);
             return new ControllerBankEndpoint(choice.SessionId, choice.PersistentId, choice.ProviderId,
                 _confirmationGeneration, $"{choice.DisplayName} · ID {choice.DeviceTag}" +
-                    (_confirmed.IsAmbiguous ? " · reselect after reconnect" : ""), controller.ActiveLayerId, banks,
-                _bankConnectionToken, _confirmed.IsAmbiguous);
+                    (_session.Confirmed.IsAmbiguous ? " · reselect after reconnect" : ""), controller.ActiveLayerId, banks,
+                _bankConnectionToken, _session.Confirmed.IsAmbiguous);
         }
     }
 
@@ -36,7 +36,7 @@ public sealed partial class DeviceAwareControllerRuntime
         lock (_gate)
         {
             var report = AssignmentReportLocked(controlId);
-            return _confirmed is null ? null : FindEditableController(_confirmed.PersistentId)?.BankControls
+            return _session.Confirmed is null ? null : FindEditableController(_session.Confirmed.PersistentId)?.BankControls
                 .FirstOrDefault(control => control.ControlId.Value == report);
         }
     }
@@ -60,9 +60,9 @@ public sealed partial class DeviceAwareControllerRuntime
             var controller = FindEditableController(source.ControllerPersistentId)!;
             controller.BankControls.RemoveAll(control => control.ControlId.Value == source.ControlId);
             if (binding is not null) { controller.BankControls.Add(binding); }
-            if (!RecordCleanupResultLocked(_engine.SetProfile(_editableProfile.CreateSnapshot())))
+            if (!RecordCleanupResultLocked(OutputOwnership.SetProfile(_editableProfile.CreateSnapshot())))
             {
-                _isRehearsal = true; _engine.SetRehearsalMode(true);
+                _isRehearsal = true; RecordCleanupResultLocked(OutputOwnership.SetRehearsalMode(true));
                 return RuntimeOperation.Failed("Bank control updated, but output cleanup needs attention. Restart Tappy before using output.");
             }
             _engine.ConnectController(controller.Identity);
@@ -73,6 +73,17 @@ public sealed partial class DeviceAwareControllerRuntime
             "Bank control set for every source bank. Original assignments are retained underneath.";
         RaiseState(mappingStatus: message);
         return RuntimeOperation.Ok(message);
+    }
+
+    internal bool ReadyForRecall(ControllerBankEndpoint expected, string bank)
+    {
+        lock (_gate)
+        {
+            var current = GetBankEndpoint();
+            return _isRehearsal && !_restoring && !_tartarusLedSyncPending && expected.SameConnection(current) &&
+                current!.ActiveLayerId == expected.ActiveLayerId && current.Banks.Any(b => b.Id == bank) &&
+                _engine.InputStates.GetPressedControls(new ControllerSessionId(expected.SessionId)).Count == 0;
+        }
     }
 
     public RuntimeOperation ChangeBank(ControllerBankEndpoint expected, BankControlOperation operation, string layerId = "", string alternateLayerId = "")
@@ -90,24 +101,15 @@ public sealed partial class DeviceAwareControllerRuntime
             if (_engine.InputStates.GetPressedControls(session).Count != 0)
             { return RuntimeOperation.Failed("Release the target controller's controls, then try the bank button again."); }
             var controller = FindEditableController(current.PersistentId)!;
-            if (operation == BankControlOperation.Toggle && (alternateLayerId == layerId ||
-                !controller.Layers.Any(l => l.Id == layerId) || !controller.Layers.Any(l => l.Id == alternateLayerId)))
-            { return RuntimeOperation.Failed("Choose two different banks that exist on the target."); }
-            var index = controller.Layers.FindIndex(layer => layer.Id == controller.ActiveLayerId);
-            index = operation switch
-            {
-                BankControlOperation.Next => (index + 1) % controller.Layers.Count,
-                BankControlOperation.Previous => (index + controller.Layers.Count - 1) % controller.Layers.Count,
-                BankControlOperation.Select => controller.Layers.FindIndex(layer => layer.Id == layerId),
-                BankControlOperation.Toggle => controller.Layers.FindIndex(layer => layer.Id ==
-                    (controller.ActiveLayerId == layerId ? alternateLayerId : layerId)),
-                _ => -1
-            };
-            if (index < 0) { return RuntimeOperation.Failed("That bank does not exist on this target. No bank was changed."); }
+            var selection = BankSelection.Resolve(controller, operation, layerId, alternateLayerId);
+            if (selection.Error is { } error) { return RuntimeOperation.Failed(error); }
+            var index = selection.Index;
             var layer = controller.Layers[index];
+            if (_engine.HasLatchedToggle(session))
+            { return RuntimeOperation.Failed("Release active toggles or enter Rehearsal before changing banks."); }
             if (!_engine.SetActiveLayer(session, layer.Id)) { return RuntimeOperation.Failed("The target session is no longer connected."); }
             controller.ActiveLayerId = layer.Id;
-            SyncFireBankIndicatorLocked(_confirmed!, index);
+            SyncFireBankIndicatorLocked(_session.Confirmed!, index);
             _tartarusKeymapRevision++;
             _tartarusVerifiedLedMask = null;
             updates = CreateControlUpdatesLocked(controller, isSnapshot: true);

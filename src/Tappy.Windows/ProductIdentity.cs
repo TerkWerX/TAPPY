@@ -27,11 +27,11 @@ public static class ProductIdentity
     public const string DoctorExtension = ".tappy-doctor.json";
     public const string ControllerPackExtension = ".tappy-controller-pack.zip";
 
-    // MOD_CONTROL | MOD_SHIFT + VK_BACK. Registration must still detect a
+    // VK_PAUSE without modifiers. Registration must still detect a
     // conflict at runtime and the tray/mouse release path remains authoritative.
-    public const uint EmergencyHotKeyModifiers = 0x0002 | 0x0004;
-    public const uint EmergencyHotKeyVirtualKey = 0x08;
-    public const string EmergencyHotKeyDisplayText = "Ctrl+Shift+Backspace";
+    public const uint EmergencyHotKeyModifiers = 0;
+    public const uint EmergencyHotKeyVirtualKey = 0x13;
+    public const string EmergencyHotKeyDisplayText = "Pause/Break";
     public const string EmergencyStopHelpText =
         "Emergency stop (" + EmergencyHotKeyDisplayText + "): stop every controller and release all Tappy output.";
 

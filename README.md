@@ -1,5 +1,11 @@
 # Tappy
 
+[Tappy master checklist](docs/TAPPY_MASTER_CHECKLIST.html) · December 27, 2026 · [Studio guide](docs/STUDIO.md) · 1,261 passing tests. Phases 7–12 have local implementations. [Joyride rehearsal guide](docs/JOYRIDE.md) covers phases 13–24. [Steam MIDI and surface rehearsal](docs/WORKBENCH.md) covers phases 25–36. [Wired Steam MIDI](docs/STEAM_USB.md) covers phases 37–42. Attended verification remains open.
+
+[Bank tools and recovery](docs/BANK_TOOLS.md) covers bank transfer, batch edits, guided learning, slot backups and Tappy Doctor.
+
+[Gestures and sequences](docs/TRIGGER_POLICY.md) covers opt-in timing, toggle cleanup, temporary banks, two-device chords and leader rules.
+
 [![Windows CI and portable audit](https://github.com/TerkWerX/TAPPY/actions/workflows/windows-ci.yml/badge.svg)](https://github.com/TerkWerX/TAPPY/actions/workflows/windows-ci.yml)
 
 **Put every key to work.** *(provisional product line)*
@@ -31,16 +37,16 @@ Windows MIDI short messages, and typed OSC/UDP messages. The same complete assig
 builder is used whether the selected source is a keyboard key, G13 control, or MIDI
 note/pad/CC direction/program change. Assignments can run once
 on press or release, remain owned until release, or repeat while held. The milestone witness still uses
-the deliberately harmless F24 mapping. The 2026-09-27 local Release solution build passes with zero
-warnings or errors; 966 current automated tests pass
-(Core 151, Windows 280, App 432, Input Broker 16, G13 HIL tool 25, Output Witness 62).
-The current emergency shortcut is **Ctrl+Shift+Backspace**; its
-[verified local kit](docs/BACKSPACE_SHORTCUT_CHECKPOINT_2026-09-27.md) is separate
-from older candidates. The earlier
-[Ctrl+Alt+Esc candidate](docs/EMERGENCY_SHORTCUT_CHECKPOINT_2026-09-27.md) conflicted
-with Chrome Remote Desktop and is superseded by D-046 in
-[the decision record](docs/DECISIONS.md). Verify the replacement with Rehearsal on
-before testing held output; no physical shortcut pass is claimed yet. The
+the deliberately harmless F24 mapping. The 2026-09-28 local Release test run passes
+989 automated tests (Core 151, Windows 301, App 434, Input Broker 16, G13 HIL tool 25,
+Output Witness 62). The local-only
+[identification feedback patch](docs/IDENTIFICATION_FEEDBACK_CHECKPOINT_2026-09-28.md)
+names the Windows-held key blocking capture without bypassing the neutral guard.
+The local source uses **Pause/Break** alone for emergency stop (D-048).
+Check Device readiness for registration. Mouse and tray recovery remain available.
+Older kits keep their original shortcuts. The [Backspace checkpoint](docs/BACKSPACE_SHORTCUT_CHECKPOINT_2026-09-27.md)
+records the earlier Shift/NumPad1 issue. Pause/Break still needs attended
+verification on TESTBED. The
 [release-hardening review](docs/RELEASE_HARDENING_2026-09-27.md) records the latest
 shutdown, recovery and save-reliability fixes. Exact package and
 physical evidence boundaries are in [testing](docs/TESTING.md). The attended
@@ -211,9 +217,9 @@ This is not blanket permission to ship the raw reference collection.
 
 Global blocking, per-device exclusive input, generic learned raw-HID support beyond
 the dedicated G13 provider, absolute analog MIDI value mappings, MIDI SysEx input
-and clock, joystick input providers, virtual-gamepad output, variables,
-general tap/double-tap/long-press gestures, momentary/one-shot layers, G13 LCD/per-key
-lighting output, complete Tippy parity, authenticated controller support packs,
+and clock on real devices, joystick input providers, virtual-gamepad output,
+G13 LCD/per-key
+lighting output, complete Tippy parity, production controller pack publishers,
 and public packaged/binary distribution remain future work. Fixed/next/previous
 and toggle bank assignments, cross-controller bank targets, same-controller input
 combinations, model-specific lighting, and approved branding already exist; the

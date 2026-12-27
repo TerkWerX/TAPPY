@@ -303,14 +303,15 @@ pass-through.
    profile into a support record.
 8. Re-run T05 once after reload before allowing normal output again.
 
-### T09 — global emergency chord and mouse/tray recovery
+### T09 — global emergency key and mouse/tray recovery
 
 The focused-console witness cannot observe an output transition after a mouse click
 moves foreground focus away from its console. Test the paths separately and state
 that boundary in the record.
 
+Verify End is released and Pause/Break is registered in Device readiness.
 Before enabling output, keep all controllers in Rehearsal and all keys released.
-Focus a blank Notepad window on TESTBED and press **Ctrl+Shift+Backspace** on its
+Focus a blank Notepad window on TESTBED and press **Pause/Break** on its
 typing keyboard. Confirm that remote access stays connected, Notepad keeps
 focus and Tappy disarms. Inspect the stop status with the mouse after observing
 focus. If any of those checks fail or a registration warning is present, stop;
@@ -318,17 +319,17 @@ do not proceed with held output. This is a separate manual no-output check.
 
 1. Re-identify the Targus, enable normal output, and start the T06 `basic` witness.
 2. Keep the console focused, hold Targus Numpad 1 through repeat, and while it is
-   still down press `Ctrl+Shift+Backspace` on the unselected primary keyboard. Release
+   still down press `Pause/Break` on the unselected primary keyboard. Release
    the Targus key afterward.
 3. Record an exact F24 down/up cycle, no final held output, Tappy disarmed, Rehearsal
    restored, and the emergency-stop status. A passing `basic` record does not encode
-   the chord ordering, so the operator record must state when the chord was invoked.
+   the key ordering, so record when Pause was pressed and confirm End is neutral.
 4. With no output held, click the window **Emergency stop** and confirm it remains
    mouse reachable.
 5. Click **To tray**, verify the window hides, use tray **Show Tappy**, hide it again,
    invoke tray **Emergency stop — release Tappy output**, and show Tappy again.
-6. Record whether the global chord was unavailable due to a registration conflict.
-   A conflict is a failed chord check, not permission to omit mouse/tray recovery.
+6. Record whether the global shortcut was unavailable due to a registration conflict.
+   A conflict is a failed shortcut check, not permission to omit mouse/tray recovery.
 
 Acceptance: the global chord functionally disarms while focus remains in the safe
 target; window and tray emergency commands remain mouse accessible; tray hide/show

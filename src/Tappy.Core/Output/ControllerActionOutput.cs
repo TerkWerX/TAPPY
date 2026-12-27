@@ -3,6 +3,8 @@ using Tappy.Core.Input;
 
 namespace Tappy.Core.Output;
 
+public sealed class SequenceCapacityException : Exception { }
+
 public sealed record ControllerActionOutputRequest(
     string OwnerId,
     string ScopeId,
@@ -10,7 +12,23 @@ public sealed record ControllerActionOutputRequest(
     ulong InjectionMarker,
     ExecutionAncestry Ancestry,
     string? PreviousOwnerId = null,
-    bool RetainMidiUntilFollowUp = false);
+    bool RetainMidiUntilFollowUp = false,
+    string Control = "",
+    string Layer = "")
+{
+    public static string ExpandContext(string text, string control, string layer)
+    {
+        var length = text.Length;
+        var result = System.Text.RegularExpressions.Regex.Replace(text, @"\{control\}|\{layer\}", match =>
+        {
+            var value = match.Value == "{control}" ? control : layer;
+            length += value.Length - match.Length;
+            if (length > 32768) throw new ArgumentException("Expanded text exceeds 32768 characters.");
+            return value;
+        });
+        return result;
+    }
+}
 
 public sealed record ControllerActionOutputFault(
     string OwnerId,

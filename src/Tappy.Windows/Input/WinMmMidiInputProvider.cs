@@ -127,7 +127,14 @@ public sealed class WinMmMidiInputProvider : IInputDeviceProvider
         bool notify;
         lock (_inventoryGate)
         {
-            descriptors = CreateDescriptors(_backend.EnumerateDevices());
+            var inventory = _backend.EnumerateDevices();
+            // A WinMM slot may be reused by an identical model after unplug.
+            if (inventory.Count != _containerIdCache.Count ||
+                inventory.Any(device => !_containerIdCache.TryGetValue(device.DeviceId, out var entry) || entry.Device != device))
+            {
+                _containerIdCache.Clear();
+            }
+            descriptors = CreateDescriptors(inventory);
             var snapshot = string.Join('|', descriptors.Select(item =>
                 $"{item.DeviceId}:{item.PersistentId}"));
             lock (_gate)
@@ -317,6 +324,18 @@ public sealed class WinMmMidiInputProvider : IInputDeviceProvider
         {
             ClearCaptureTarget();
             return true;
+        }
+
+        // A same-model swap can happen between polls without an empty inventory.
+        // Recheck resolved identities at capture time, outside the input lock.
+        lock (_inventoryGate)
+        {
+            if (!_containerIdCache.TryGetValue(deviceId.Value, out var entry) ||
+                entry.ContainerId is { } expected && TryResolveContainerId(deviceId.Value) != expected)
+            {
+                _containerIdCache.Remove(deviceId.Value);
+                return false;
+            }
         }
 
         Exception? failure = null;

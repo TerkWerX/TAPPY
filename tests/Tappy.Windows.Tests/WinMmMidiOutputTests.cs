@@ -6,6 +6,15 @@ namespace Tappy.Windows.Tests;
 public sealed class WinMmMidiOutputTests
 {
     [Fact]
+    public void DuplicateNamesCannotRoute()
+    {
+        var backend = new FakeMidiOutputBackend(new WinMmMidiOutputDevice(1, "Pad", 1, 2), new WinMmMidiOutputDevice(2, "PAD", 1, 2));
+        using var output = new WinMmMidiOutput(backend);
+        Assert.Throws<InvalidOperationException>(() => output.Send("pad", ShortMessage(0x91, 60, 100)));
+        Assert.Empty(backend.SentShortMessages);
+    }
+
+    [Fact]
     public void Send_opens_the_named_device_and_forwards_the_packed_message()
     {
         var backend = new FakeMidiOutputBackend(new WinMmMidiOutputDevice(3, "Akai Fire", 1, 2));

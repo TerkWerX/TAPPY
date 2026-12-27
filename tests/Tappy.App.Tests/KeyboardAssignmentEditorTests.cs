@@ -175,4 +175,49 @@ public sealed partial class KeyboardAssignmentEditorTests
             .Invoke(editor, [editor, new RoutedEventArgs()]);
 
     private static Task OnEditorThread(Action action) => WpfTestHost.RunAsync(action);
+
+    [Fact]
+    public Task SaveFromReleaseRetainsPressAndTimedSteps() => OnEditorThread(() =>
+    {
+        ControllerActionAssignment? result = null;
+        var editor = new KeyboardAssignmentWindow("G1", TextAssignment("press"), () => [])
+        {
+            SaveAssignment = (_, action) => { result = action; return RuntimeOperation.Failed("Test save"); }
+        };
+        try
+        {
+            editor.SwapSide_Click(editor, new RoutedEventArgs());
+            editor.RecordTiming.IsChecked = true;
+            editor.TextValueBox.Text = "release";
+            Click(editor, "AddTextStep_OnClick");
+            Click(editor, "AddTextStep_OnClick");
+            Click(editor, "AssignButton_OnClick");
+            Assert.Equal("press", Assert.Single(result!.PressSequence.Steps).Value);
+            Assert.Equal(3, result.ReleaseSequence.Steps.Count);
+            Assert.Equal(ControllerActionStepType.Delay, result.ReleaseSequence.Steps[1].Type);
+            Assert.Equal("release", result.ReleaseSequence.Steps[2].Value);
+        }
+        finally { editor.Close(); }
+    });
+
+
+    [Fact]
+    public Task DragBuilderProducesBalancedRelativeMovement() => OnEditorThread(() =>
+    {
+        var editor = new KeyboardAssignmentWindow("G1", null, () => []);
+        try
+        {
+            editor.MouseXBox.Text = "-35";
+            editor.MouseYBox.Text = "9";
+            Click(editor, "DragClick");
+            var steps = DraftSteps(editor);
+            Assert.Equal(3, steps.Count);
+            Assert.Equal("Left down", steps[0].Value);
+            Assert.Equal(ControllerActionStepType.MouseMove, steps[1].Type);
+            Assert.Equal((-35, 9), (steps[1].X, steps[1].Y));
+            Assert.Equal("Left up", steps[2].Value);
+        }
+        finally { editor.Close(); }
+    });
+
 }

@@ -1484,6 +1484,7 @@ public sealed partial class DeviceAwareControllerRuntimeTests
         public SanitizedDeviceDescriptor? DescribeKeyboard(nint deviceHandle) =>
             _devices.GetValueOrDefault(deviceHandle);
 
+        public void Add(SanitizedDeviceDescriptor device) => _devices.Add(device.SessionHandle, device);
         public void Remove(nint handle) => _devices.Remove(handle);
     }
 

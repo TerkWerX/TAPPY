@@ -24,7 +24,7 @@ public static class KeyboardAssignmentCatalog
 
     public static IReadOnlyList<KeyboardAssignmentOption> Create()
     {
-        var options = NamedActions().ToList();
+        var options = NamedActions().Concat(ApplicationCommands.Create()).ToList();
         var allKeys = KeyboardOutputCapabilities.SupportedKeys.ToArray();
         var baseKeys = allKeys
             .Where(key => !IsModifier(key))

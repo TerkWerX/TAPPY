@@ -109,8 +109,10 @@ public sealed class WinMmMidiOutput : IMidiOutput
         var displayName = "Windows default MIDI output";
         if (!string.IsNullOrWhiteSpace(deviceName))
         {
-            var selected = _backend.EnumerateDevices().FirstOrDefault(device =>
-                device.Name.Equals(deviceName, StringComparison.OrdinalIgnoreCase));
+            var matches = _backend.EnumerateDevices().Where(device =>
+                device.Name.Equals(deviceName, StringComparison.OrdinalIgnoreCase)).Take(2).ToArray();
+            if (matches.Length > 1) throw new InvalidOperationException("Multiple MIDI outputs share this name. Choose a unique destination.");
+            var selected = matches.FirstOrDefault();
             if (selected is null)
             {
                 throw new InvalidOperationException(

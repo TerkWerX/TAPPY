@@ -1,0 +1,278 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tappy • Master checklist</title>
+<style>
+*{box-sizing:border-box}body{background:#10151e;color:#eaf0fa;font:16px/1.5 system-ui;margin:0 auto;padding:4vw;max-width:1280px}
+h1{font-size:clamp(32px,5vw,60px);line-height:1.1;letter-spacing:-.04em;margin:.35em 0}p,small,label{color:#b9c7df}
+a,b{color:#64e7ce}a{text-underline-offset:4px}nav,.filters,article,#stats{display:flex;gap:15px;flex-wrap:wrap}
+#stats{margin:28px 0}#stats div,aside{border:1px solid #3b495f;border-radius:12px;padding:18px;background:#192335}#stats div{flex:1;min-width:135px}strong{display:block;font-size:28px}
+input,select,button{display:block;color:inherit;font:inherit;background:#121b29;padding:9px;border-radius:7px;border:1px solid #546986;width:100%}button{width:auto;cursor:pointer}label{flex:1;min-width:145px}
+.filters{align-items:end;padding:22px 0}article{padding:20px 0;border-top:1px solid #344358;align-items:baseline}
+article>div{flex:1;min-width:min(260px,100%)}h3{margin:0;font-size:18px}article p{margin:.45em 0}span{color:#ffcd80;font-weight:600}.done{color:#64e7ce}article:target{background:#21334a}
+@media print{body,p,small,b,a,span,.done{color:black;background:white}.filters,nav{display:none}article{break-inside:avoid}aside,#stats div{background:white}}
+</style>
+<header><b>TERKWERX &nbsp; / &nbsp; TAPPY &nbsp; · &nbsp; LOCAL DEVELOPMENT</b>
+<h1>Master checklist</h1>
+<p>December 27, 2026 &nbsp; · &nbsp; Windows x64 &nbsp; · &nbsp; 1,261 automated tests passed &nbsp; · &nbsp; Device-aware pass-through</p>
+<nav><a href="STUDIO.md">Studio guide</a><a href="TESTING.md">Test evidence</a><a href="BANK_TOOLS.md">Bank tools and recovery</a><a href="RUNTIME_TRANSITIONS.md">Runtime transitions</a><a href="TRIGGER_POLICY.md">Trigger policy</a><a href="DECISIONS.md">Decisions</a><a href="FIRST_MILESTONE_AUDIT.md">Hardware audit</a><a href="PARITY_MATRIX.md">Feature matrix</a></nav></header>
+<div id="stats"></div>
+<aside><b>Remote development</b> <a href="STEAM_USB.md">Steam USB phases 37–42</a> lead the list. Only idle wired input is verified on hardware. <a href="WORKBENCH.md">Phases 25 through 36</a> and five additional features follow F010, the Steam MIDI priority. All are partial pending attended verification or live integration. See the <a href="JOYRIDE.md">Joyride guide</a>. The offline designer remains silent. Steam USB has a separate live MIDI command. Use Joyride evidence for the five partially integrated features awaiting device or destination tests. Attended checks include pending device evidence and subsequent integration work. Partial items still need attended review, integration or hardware verification.<br><small>M covers new phase tasks. Filter by phase to see existing checks and new tasks in priority order. R covers repairs, H covers hardware and release checks, E covers engineering follow-ups, F covers feature requests and P tracks the parity matrix. Related items overlap. Counts describe work records, not product completion.</small></aside>
+<div class="filters">
+<label>Find an item<input type="search" id="q" placeholder="MIDI, R003, zoom…"></label>
+<label>Phase<select id="phase"><option value="">All phases and backlog</option></select></label>
+<label>Work mode<select id="mode"><option value="">All work</option><option value="remote">Remote work</option><option value="usb">Steam USB phases 37–42</option><option value="workbench">Phases 25–36 and Steam MIDI</option><option value="joyride">Joyride evidence</option><option value="physical">Attended checks</option></select></label>
+<label>Area<select id="area"><option value="">All areas</option></select></label>
+<label>Status<select id="state"><option value="">All statuses</option><option value="open">Open work</option></select></label>
+<label>Source<select id="sheet"><option value="">All sources</option></select></label>
+<button id="reset">Reset</button><button onclick="window.print()">Print</button></div>
+<p id="count" aria-live="polite"></p><main></main>
+<footer><p>Maintain this file by updating the embedded records and the dated evidence in TESTING.md. Keep IDs stable. Give new work the next unused number in its group. A passing software test cannot close a physical check.</p></footer>
+<script id="records" type="application/json">
+[
+["M042", "Engineering", "Partial", "Joyride", "Native Steam USB discovery and read-only input", "Direct 28DE/1302 vendor interface opened read-only. Final run had 1,023 state reports, zero gaps, zero duplicates and zero idle MIDI events.", "Check fresh connection and unplug behavior."],
+["M043", "Engineering", "Partial", "Joyride", "Controller decoding and motion sensors", "Decoded 54-byte 0x42 controls, pad contacts, triggers, sticks and IMU. Recorded idle ranges and simulated special-button tests.", "Check control identities, pressure scale, grip flags and orientation by hand."],
+["M044", "Engineering", "Partial", "Joyride", "Real-time input monitoring", "Separate Steam USB monitor, per-packet processing, bounded UI updates and stop on timeout. Live gaps trigger cleanup.", "Verify display, missed taps and physical disconnect."],
+["M045", "Engineering", "Partial", "Joyride", "Virtual MIDI routing and DAW integration", "Named WinMM output with explicit confirmation, neutral and A identification. Recording sink covered release, failure, cancellation and filters. No dedicated loopback found.", "Provision a local Tappy loopback and test its receiving end in the DAW."],
+["M046", "Engineering", "Partial", "Joyride", "Musical performance and expression", "Editable Steam map, two-pad major/minor scales, adjustable root and contact velocity.", "Verify velocity and expression with both thumbs and a local synth."],
+["M047", "Engineering", "Partial", "Joyride", "Identification and calibration", "First 250 states provide stick midpoint and span. Tracks observed ranges, completed button cycles, gaps and local report export.", "Cycle every control, inspect travel and test actual note cleanup."],
+["F010", "Features", "Partial", "Joyride", "Steam Controller as a MIDI instrument", "Steam MIDI rehearsal includes editable per-control notes and CCs, two 4x4 grids, XY, pressure and motion inputs, two-pad demo and emergency note cleanup.", "Direct wired input now available in Steam USB. Verify each physical control and qualify the receiving DAW. See M042–M047."],
+["M030", "Engineering", "Partial", "Remote expansion", "Unified safety and emergency control", "Stop, lock and power events reset Joyride and discard stale reads. A 30-second hold watch flags possible stuck axes and buttons.", "Exercise Pause, lock, sleep and reconnect on hardware."],
+["M031", "Engineering", "Partial", "Remote expansion", "Device identity and connection management", "Rechecked WinMM manufacturer, product, slot, name, button count, flags and ranges on each sample. Changed devices detach.", "Confirm identical units using physical identity. Capability equality cannot prove identity."],
+["M032", "Engineering", "Partial", "Remote expansion", "Universal configuration and recovery", "Studio retains previous versions and damaged originals. Versioned slot bundles preserve designer layout links and reject duplicates or invalid controls before import.", "Verify recovery and bundle migration against an attended user workspace."],
+["M033", "Engineering", "Partial", "Remote expansion", "Advanced analog engine", "Added anti-dead zone, live curve preview, split stick halves, pedal difference, throttle average and direction-aware zone transitions.", "Verify physical detents, toe brakes and calibration."],
+["M034", "Engineering", "Partial", "Remote expansion", "Macro and gesture engine", "Held cross-device modifiers, timed leaders, release and repeat rules with ambiguous matches suppressed and reported.", "Exercise interruption and timing with physical controls."],
+["M035", "Engineering", "Partial", "Remote expansion", "Application-aware workspaces", "Application presets support opt-in foreground selection during monitoring, exclusions, Desktop fallback and manual override.", "Verify focus changes with real applications and devices."],
+["M036", "Engineering", "Partial", "Remote expansion", "Visual controller designer", "Reorder digital tiles, show configured controls only, load a local reference background and inspect axis meters.", "Check scaling and orientation on real controllers."],
+["M037", "Engineering", "Partial", "Remote expansion", "Creative integration", "MIDI CC sample learning, 14-bit preview, feedback position and pending final value flush with stop suppression.", "Verify live MIDI and OSC destinations, feedback and scheduler flush."],
+["M038", "Engineering", "Partial", "Remote expansion", "Advanced Tappy Doctor", "Fifth Doctor check covers Joyride zones and routing. Lab exports action-link and slot diagnostics locally.", "Check live devices and destinations with hardware present."],
+["M039", "Engineering", "Partial", "Remote expansion", "Controller recording and simulation", "Bounded local multi-slot input tapes, synthetic frames, disconnect markers, timed replay at 0.25\u20134x and emergency cancellation.", "Compare a real recording with the device session and validate timing."],
+["M040", "Engineering", "Partial", "Remote expansion", "Performance and reliability", "Off-thread polling with one outstanding batch, stale-read suppression and cooperative replay cancellation.", "Benchmark real latency, CPU and long-duration resource use."],
+["M041", "Engineering", "Partial", "Remote expansion", "Usability and onboarding", "Guided examples, accessible field names, eight lab tabs, pinned results, search, compare, undo and redo.", "Verify keyboard navigation, scaling and first-use comprehension."],
+["F005", "Features", "Partial", "Remote expansion", "Universal control surfaces", "Slot-scoped combined rehearsal state supports modifiers across different controllers.", "Validate simultaneous physical devices and native mapping ownership."],
+["F006", "Features", "Partial", "Remote expansion", "Virtual buttons from analog controls", "Named held zones, releases and directional entry and exit rules from mixed axes.", "Verify noise and physical detents."],
+["F007", "Features", "Partial", "Remote expansion", "Global modifiers", "Cross-slot holds and zones plus simulated keyboard and MIDI modifiers. Ambiguous matches are suppressed.", "Test real overlap and extend to keyboard and MIDI runtime tabs."],
+["F008", "Features", "Partial", "Remote expansion", "Command palette", "Searchable action palette supports mouse, keyboard and optional hat navigation with A or Button1 preview.", "Verify physical navigation and extend to live overlay."],
+["F009", "Features", "Partial", "Remote expansion", "Hardware-independent mapping", "Surface mapping names resolve shared designer library entries, with unlinked action review.", "Verify library migrations and connect confirmed mappings to the runtime."],
+["M018", "Engineering", "Partial", "Joyride", "Universal controller architecture and discovery", "Added bounded full-frame replay with named bit fields, signed axes, identity and report ID checks beyond WinMM.", "Collect real descriptors and compare with device reports before enabling extended capture."],
+["M019", "Engineering", "Partial", "Joyride", "Steam Controller 2026", "Steam USB reads direct wired input, with an independent offline rehearsal path. See phases 37\u201342.", "Qualify pad, motion and special controls. Wireless still needs separate verification."],
+["M020", "Engineering", "Partial", "Joyride", "Analog processing and calibration", "Added asymmetric calibration, inversion, dead zone, curve and smoothing.", "Verify neutral and endpoints on each rig."],
+["M021", "Engineering", "Partial", "Joyride", "Trackpads, motion and radial menus", "Touch-gated eight-way radial selection and grip-gated motion.", "Verify sensor reports and quadrant orientation."],
+["M022", "Engineering", "Partial", "Joyride", "Haptics and programmable feedback", "Added capability-checked timed feedback port, independent slot cooldowns, stop on fault and detach. Lab remains preview only.", "Verify timed stop and capability on an actual feedback transport."],
+["M023", "Engineering", "Partial", "Joyride", "Xbox, PlayStation and generic gamepads", "Xbox, PlayStation and generic logical layouts.", "Identify device-specific axis and button order."],
+["M024", "Engineering", "Partial", "Joyride", "Joysticks and HOTAS", "64-button HOTAS template with independent throttles and twist.", "Verify multiple hats and extended buttons."],
+["M025", "Engineering", "Partial", "Joyride", "Aviation throttles, yokes and pedals", "Independent propeller, mixture, throttle, yoke and toe brake axes.", "Check physical detents and pedal travel."],
+["M026", "Engineering", "Partial", "Joyride", "Racing controllers and button boxes", "Racing template and 128-button virtual panel.", "Verify wheel range and switch behavior."],
+["M027", "Engineering", "Partial", "Joyride", "Combined controllers and coordinated workspaces", "Designer slot edges now run through isolated MappingEngine rehearsal sessions with slot checks and cleanup.", "Verify input attribution, identification and disconnect before production activation."],
+["M028", "Engineering", "Partial", "Joyride", "Creative applications, MIDI and OSC", "Added named MIDI and loopback OSC action plans, scheduler adapter, scope cleanup, deduplication and 20 Hz limit. Lab previews plans only.", "Verify exact MIDI endpoint and local receiver, cancellation and output loss before live use."],
+["M029", "Engineering", "Partial", "Joyride", "Hardware qualification and performance", "1,261 tests passed. Local Steam USB candidate passed five readiness checks with zero injected events. Idle readings were stable.", "Measure hands-on latency and missed taps. Test unplug during held notes."],
+["M012", "Engineering", "Partial", "Remote expansion", "Reliability and output protection", "Added all-tab Allow, Ignore, Restart and QueueOne for standalone sequences, hold limit, review, route display and shell cancellation.", "Verify focus, process termination, and lost wireless release on attended devices."],
+["M013", "Engineering", "Partial", "Remote expansion", "Offline controller design and simulation", "Fire, APC MINI, G13 and Targus interactive virtual pads, disconnected sequence creation, multi-slot holds, export and reconciliation.", "Check physical reconnect and matching control IDs."],
+["M014", "Engineering", "Partial", "Remote expansion", "Macro debugging, reusable actions and conditional logic", "Library and linked drafts, held-control gates and timed offline debugger with breakpoints.", "Verify gated mappings on real devices. Links are resolved into independent copies on export."],
+["M015", "Engineering", "Partial", "Remote expansion", "Workspace presets, search, aliases and mapping suggestions", "Preset capture and recall with exact device preflight, rollback attempt, aliases and searchable mapping suggestions.", "Exercise interrupted recall and lighting on physical devices."],
+["M016", "Engineering", "Partial", "Remote expansion", "Effective labels, overlay and printable maps", "Held guide and overlay, spatial HTML for positioned profiles with full row references, private fields omitted.", "Check DPI, print scaling, live labels and key pass-through."],
+["M017", "Engineering", "Partial", "Remote expansion", "MIDI soft takeover and creative workflows", "Absolute CC pickup uses crossing threshold and resets on bank or profile changes.", "Verify physical CC directions and device feedback."],
+["P011", "Capabilities", "Fixed locally", "Parity matrix", "Press/release/run-once/hold", "Separate press and release drafts in one editor.", ""],
+["P010", "Capabilities", "Fixed locally", "Parity matrix", "Variables and previews", "Named authoring previews and opt-in frozen {control} and {layer} IDs for text steps.", ""],
+["P005", "Capabilities", "Partial", "Parity matrix", "Keyboard sequences/text/timed recording", "Timed editor additions insert bounded delays.", "Physical recording deferred."],
+["P006", "Capabilities", "Partial", "Parity matrix", "Mouse/program outputs", "Left drag builder and program/folder pickers.", "Verify real mouse and program output."],
+["P007", "Capabilities", "Partial", "Parity matrix", "PowerShell 5.1/7 output", "Opt-in one-shot stdout, stderr and exit code capture in memory.", "Verify both hosts in a disposable target."],
+["P020", "Capabilities", "Partial", "Parity matrix", "Foreground application scenes", "Multiple process-to-bank rules and per-device saved drafts. Explicit activation per session.", "Verify foreground changes and shortcut behavior in target applications."],
+["P019", "Capabilities", "Fixed locally", "Parity matrix", "Freeze key-down context through release", "Engine test changes scene between key-down and release and verifies original release action.", ""],
+["P021", "Capabilities", "Partial", "Parity matrix", "Permission-gated application discovery", "Explicit one-time visible process, registered App Paths and Start menu label lists. No shortcut targets opened.", "Review Windows lists with permission."],
+["P022", "Capabilities", "Partial", "Parity matrix", "Windows/application catalogs", "557 local shortcuts added and portable keys checked.", "Verify commands in individual apps."],
+["P008", "MIDI", "Partial", "Parity matrix", "MIDI/OSC output and presets", "Named local MIDI and OSC editor presets.", "Physical endpoints."],
+["P023", "MIDI", "Partial", "Parity matrix", "MIDI/OSC setup and variable manager", "Named editor variables, local presets and simulated MIDI and OSC packets.", "Verify live sends with attended endpoints."],
+["P038", "MIDI", "Partial", "Parity matrix", "MIDI/encoder/joystick triggers", "Calibrated CC preview, simulated joystick thresholds, clock transport and SysEx frame validation.", "Live input provider routing and attended device tests."],
+["P031", "Capabilities", "Partial", "Parity matrix", "Live diagnostics/overlay", "Opt-in overlay samples active tab at 10 Hz without storage.", "Check live display."],
+["P041", "Devices", "Partial", "Parity matrix", "Source behavior/rollover/conflict pages", "Rollover labels, count, peak and reset.", "Verify hardware rollover."],
+["P026", "Recovery", "Partial", "Parity matrix", "Tray/background/startup", "Explicit per-user sign-in shortcut with ownership receipt and start-minimized preference. Temporary fixture tests cover conflicts and edited links.", "Attended Windows sign-in, shortcut and tray recovery checks."],
+["P027", "Layout", "Partial", "Parity matrix", "Themes and responsive modes", "Wrapped Studio commands and accessible names.", "Manual DPI, reader and high-contrast checks."],
+["P039", "Devices", "Partial", "Parity matrix", "Data-driven controller layouts", "Row and column arrangement via existing layout saver.", "Verify physical layouts."],
+["P044", "Layout", "Partial", "Parity matrix", "Tappy branding/artwork", "Shared tool windows inherit icon and pixel rounding.", "Review approved artwork across themes and DPI."],
+["M010", "Devices", "Partial", "Six-phase plan", "Prove safe fallback for keyboard filtering", "Missing broker, stale or invalid device identity and interrupted setup tested with policy and fake sessions.", "Driver watchdog and real protected keyboard recovery need an isolated attended trial."],
+["P034", "Devices", "Partial", "Parity matrix", "Signed data-only controller packs", "Reverified local pack catalog and label grid previews. Production trust list remains empty.", "Trusted publisher onboarding and hardware-specific layout approval."],
+["P037", "Devices", "Partial", "Parity matrix", "Learned raw-HID provider", "Session-bound synthetic HID provider validates report ID and size, suppresses repeats and emits disconnect cleanup.", "Connect and qualify an identified physical HID device."],
+["E006", "Engineering", "Fixed locally", "Remote engineering", "Automated long-duration stability", "Five-minute accelerated engine soak completed 1,318 simulated days and 113,875,200 balanced pairs. Longer runs configurable up to 24 hours.", ""],
+["E007", "Engineering", "Fixed locally", "Remote engineering", "Memory and resource regression", "Allocation, handle and managed retention guards. Repeat run ended +4 handles and +325,264 managed bytes. 500 hidden editor cycles passed.", ""],
+["E008", "Engineering", "Fixed locally", "Remote engineering", "Performance and simulated input latency", "EngineSoakTests isolated Release pair median 6.80 us, p95 10.90 us, p99 12.20 us.", ""],
+["E009", "Engineering", "Fixed locally", "Remote engineering", "Workspace backup and restore", "Closed-app tools/Workspace.ps1 verified rollback and modified snapshot rejection on temporary files.", ""],
+["E010", "Engineering", "Fixed locally", "Remote engineering", "Duplicate assignments and conflicts", "Batch duplication and duplicate-enabled-mapping report in Bank tools.", ""],
+["E011", "Engineering", "Fixed locally", "Remote engineering", "Multi-level undo and redo", "Up to 20 bank edits per window with guarded undo, redo and branch invalidation.", ""],
+["E012", "Engineering", "Fixed locally", "Remote engineering", "Searchable built-in help", "Searchable Studio help covers recovery and editing.", ""],
+["E013", "Engineering", "Fixed locally", "Remote engineering", "Application profile templates", "Application bank templates preview catalog shortcuts on selected controls.", ""],
+["H001", "Recovery", "Fixed locally", "Milestone", "Choose an emergency shortcut without Shift", "Owner confirmed a dedicated Pause/Break key and selected it without modifiers. See D-048.", ""],
+["M001", "Recovery", "Fixed locally", "Six-phase plan", "Implement and test the agreed emergency shortcut", "Pause/Break alone with no repeat. Simulated registration, conflict reporting, retry and idle disarm passed. Operator instructions updated.", "H002 covers real registration and focus. H004 covers mouse and tray operation."],
+["H002", "Recovery", "Attended", "Milestone", "Test the replacement shortcut through remote desktop", "Earlier F24 evidence belongs to the previous shortcut. No physical Pause/Break test yet.", "Confirm neutral End and registration on a matching build. Check idle Rehearsal disarm, remote connection and focus before held F24. Verify End again and check conflicts with Pause mappings."],
+["H004", "Recovery", "Attended", "Milestone", "Exercise mouse and notification-area stop", "The complete T09 evidence is outstanding.", "Record each recovery route with the same candidate."],
+["P025", "Recovery", "Partial", "Parity matrix", "Emergency stop and output bounds", "Pause/Break, mouse and tray routes. EmergencyHotkeyServiceTests cover message routing and disposal. E001 and E003 cover stalled launches, 64 workers and the 200-unit rate budget.", "Complete phase 1 recovery checks and M005 native race verification."],
+["H003", "Devices", "Attended", "Milestone", "Verify Targus held unplug", "Awaiting shortcut acceptance.", "Record exactly one owned release and a neutral reconnect in Rehearsal."],
+["H005", "Devices", "Attended", "Milestone", "Verify two identical controllers across a swap", "Synthetic identity tests pass.", "Check physical routing, port changes, reverse re-add and saved assignments."],
+["M002", "Devices", "Attended", "Six-phase plan", "Verify reconnect through a hub and after restart", "H005 covers a two-device swap. R003 protects reused MIDI slots.", "Power-cycle the hub and restart with a missing device. Verify the correct slot recovers, ambiguous devices require confirmation and no output fires during reconnect."],
+["M003", "Recovery", "Attended", "Six-phase plan", "Check physical lock, sleep and resume while held", "P018 has simulated coverage.", "Record releases across lock and sleep, including unplug while asleep. Require neutral input before resume and check for stale repeats."],
+["P001", "Devices", "Partial", "Parity matrix", "Multiple physical controllers", "Independent tabs and protected typing. R002 and E005 prevent duplicate restoration and preserve the selected profile across restart.", "H005 and P033 cover remaining physical routing and Passport evidence."],
+["P018", "Recovery", "Partial", "Parity matrix", "Cleanup on unplug/lifecycle/emergency", "InputLifecycleRegressionTests and runtime tests cover cleanup through simulated lifecycle transitions and disconnects.", "Record physical unplug in H003 and lock and sleep in M003."],
+["P033", "Devices", "Evidence needed", "Parity matrix", "Controller Passport/HIL", "General station plan, finite G13 input verifier, and focused-console output witness, including controller-output and controller-held-unplug scenarios · 25 G13-verifier plus 62 output-witness state-machine/refusal/evidence tests. passing physical G13 input-functional and one-control mapped-output records", "Attended G13 recovery checks, Targus milestone record, and full controller Passport/pass-through/latency HIL"],
+["P035", "Devices", "Partial", "Parity matrix", "Raw keyboard provider", "Scan/E0/E1/device identity, dedicated message thread, ContainerId grouping, exact keypad models and Num Lock variants · Normalizer/provider contracts, TargusLayoutTests, MicrosoftNumberPadRuntimeTests, RazerTartarusTests", "Complete finite per-device make/break, rollover, pass-through, reconnect, and cleanup record. spot checks are not a Passport"],
+["P036", "Devices", "Evidence needed", "Parity matrix", "Logitech G13 vendor-HID provider", "Exact 046D:C21C, FF00:0000 provider. C232 excluded. fixed 39-control model, stable tile grid, and separate live photo locator · Decoder/provider/App tests, exact 39-hotspot catalog and shared-state tests, 25 finite-verifier tests, a passing physical 39-control input-functional record, and a passing G1-to-F24 output witness", "Complete attended unplug/reconnect/emergency/lifecycle and broader Passport/pass-through HIL. the narrow records alone are not a promotion pass"],
+["M004", "Actions", "Fixed locally", "Six-phase plan", "Stress shared output across tabs", "Twenty concurrent three-owner rounds passed for keyboard, mouse and MIDI. The runtime test also verifies held bank refusal, unplug release and stale endpoint rejection.", ""],
+["M005", "Recovery", "Attended", "Six-phase plan", "Race emergency stop against native output", "Fake dispatch barrier passed for success and rejected releases. Stop returned within one second after unblocking. Retry balanced output.", "Record native latency, balanced releases and no later output with the focused witness."],
+["P017", "Capabilities", "Partial", "Parity matrix", "Reference-counted shared held output", "Keyboard ledger and WindowsControllerActionOutput track shared mouse buttons and MIDI notes. ControllerActionLifetimeTests cover shared modifiers, final-owner release and distinct MIDI ports (E002, E004).", "M004 passed simulated ownership stress. Verify physical shared holds during device checks. Virtual gamepad work remains deferred in P009."],
+["M006", "Engineering", "Fixed locally", "Six-phase plan", "Capture runtime behavior before extraction", "Reconnect during save, held bank refusal and shutdown during restore passed. Disposal drains writes after disarming. See RUNTIME_TRANSITIONS.md.", ""],
+["M007", "Engineering", "Fixed locally", "Six-phase plan", "Separate identification and lifecycle handling", "IControllerSession now owns selection, confirmation, reconnect matching and sleep and lock transitions. All 1,026 tests passed, including duplicate and typing protection checks.", ""],
+["M008", "Engineering", "Fixed locally", "Six-phase plan", "Separate profile, bank and output responsibilities", "SlotProfilePersistence, BankSelection and IOutputOwnership each passed a full 1,026-test run. Cleanup results now feed the existing safety latch.", ""],
+["M009", "Capabilities", "Fixed locally", "Six-phase plan", "Define trigger precedence and latency budgets", "TRIGGER_POLICY.md defines precedence and proposed timing. Thirteen controlled-clock cases passed in a reference model. P012, P013, P014 and P016 now use these timing defaults.", ""],
+["P012", "Capabilities", "Fixed locally", "Parity matrix", "Repeat/toggle/tap/double/long", "Gesture editor, engine and saved rules support tap, double, long and held toggles. Tests cover timing boundaries, repeated input, owned release, emergency stop and restart.", ""],
+["P013", "Profiles", "Fixed locally", "Parity matrix", "Momentary/one-shot layers, dual role", "Momentary, one-shot and dual-role banks route ordinary controls without changing the saved bank. Held release, partner activation and cancellation tests passed.", ""],
+["P014", "Capabilities", "Attended", "Parity matrix", "Cross-device chords", "Additive and consuming pairs on two confirmed devices passed simulated overlap, cutoff, release order, mode mismatch and disconnect checks. One pair per member per bank.", "Verify both physical controllers, 60 ms recognition, final release and unplug on the same candidate. Record actual latency."],
+["P015", "Devices", "Partial", "Parity matrix", "Same-controller input combinations", "CombinationTests and ControllerCombinationTests cover same-device groups and remote bank targets. F003 previews competing matches.", "Verify overlapping combinations on physical devices. P014 covers cross-device pairs."],
+["P016", "Capabilities", "Fixed locally", "Parity matrix", "Ordered/leader sequences", "Dedicated leaders support one to three following control IDs under a 750 ms deadline. Branching, mismatch, repeat, prefix conflicts and stop tests passed.", ""],
+["P042", "Capabilities", "Planned", "Parity matrix", "Signed per-device keyboard suppression", "Owner-approved optional KMDF filter plus restricted LocalSystem broker. primary-keyboard protection UI exists, but current behavior remains pass-through · Deterministic policy, wire/grouped-coordinator, status-only broker/IPC and typing-protection tests. unsigned scaffold builds", "Stable filter binding, signed-client verification, broker control commands, dedicated-host HVCI/Verifier/HLK, Microsoft signing, recovery and anti-cheat matrices"],
+["M011", "Devices", "Planned", "Six-phase plan", "Qualify the optional keyboard filter", "P042 tracks driver and broker implementation.", "On a dedicated test host verify compatibility, recovery, uninstall and primary keyboard access. Record HVCI, Verifier, HLK and signing evidence before distribution."],
+["R001", "Profiles", "Fixed locally", "December review", "Prevent shutdown writes from unloaded slots", "Passed · Assessment_StartupFailureMustLeaveOtherProfilesIntact", ""],
+["R002", "Devices", "Fixed locally", "December review", "Limit startup restoration to one tab per identity", "Passed · Assessment_OneDeviceMustNotRestoreTwice", ""],
+["R003", "MIDI", "Fixed locally", "December review", "Invalidate reused MIDI slots and recheck the container at capture", "Passed · Assessment_ReplacedIdenticalDeviceCannotInheritContainer", ""],
+["R004", "Devices", "Fixed locally", "December review", "Confirm only the selected identification candidate", "Passed · Assessment_ChangingDeviceMustInvalidateConfirmation", ""],
+["R005", "Actions", "Fixed locally", "December review", "Disable prohibited repeating program and PowerShell steps on load", "Passed · Assessment_RestoredSequenceMustRespectRepeatRestrictions", ""],
+["R006", "Actions", "Fixed locally", "December review", "Validate cumulative delays and taps against the execution budget", "Passed · Assessment_ValidDelayShouldNotLatchAnOutputFault", ""],
+["R007", "Layout", "Fixed locally", "December review", "Preserve held mappings when zoom changes", "Passed · Assessment_ZoomShouldNotReleaseHeldKeys", ""],
+["R008", "Devices", "Fixed locally", "December review", "Clear abandoned identification state before retry", "Passed · Assessment_RetryAfterRefusalShouldAllowDifferentKey", ""],
+["R009", "Profiles", "Fixed locally", "December review", "Report failed combination writes and allow retry", "Passed · Assessment_CombinationSaveMustReportWriteFailure", ""],
+["R010", "Profiles", "Fixed locally", "December review", "Show resize success only after saving", "Passed · Assessment_ResizeMustNotClaimSuccessAfterWriteFailure", ""],
+["R011", "Layout", "Fixed locally", "December review", "Keep layout lock through snapshot and reload", "Passed · Assessment_LockedLayoutMustSurviveProfileRoundTrip", ""],
+["R012", "Layout", "Fixed locally", "December review", "Save Snap to grid without another layout edit", "Passed · Assessment_ProfileSaveShouldIncludeSnapCheckbox", ""],
+["H006", "Release", "Open", "Milestone", "Verify a clean portable candidate", "SDK 10.0.112 published and extracted ZIP checks both passed with zero injected input. Pinned SDK 10.0.400 remains unavailable.", "Repeat locked restore, build and both readiness runs on a clean candidate with the pinned SDK."],
+["E001", "Actions", "Fixed locally", "Engineering", "Test stop latency during slow program launch", "Both stalled fake launches allowed key release within one second and suppressed later steps.", ""],
+["E002", "Actions", "Fixed locally", "Engineering", "Track shared mouse holds and partial clicks", "Shared right-button holds and a rejected click release passed with simulated mouse output.", ""],
+["E003", "Actions", "Fixed locally", "Engineering", "Bound concurrent sequences and output traffic", "64 concurrent workers and 200 sequence units per second across tabs. Capacity, pacing and stop during saturation passed.", ""],
+["E004", "MIDI", "Fixed locally", "Engineering", "Keep held notes intact across output changes", "Two fake destinations held the same note independently. Releasing B left A held until its own release.", ""],
+["E005", "Devices", "Fixed locally", "Engineering", "Resolve duplicate saved profiles visibly", "Saved slot picker and duplicate guard passed. Choosing slot 2 persisted through restart with both sets of mappings retained.", ""],
+["F001", "Profiles", "Fixed locally", "Feature proposals", "Profile history and rollback", "Up to 20 local versions per slot. Preview and recovery tests passed, including rollback of unsaved edits and disarmed restoration.", ""],
+["F002", "Profiles", "Fixed locally", "Feature proposals", "Clear assignments and undo per bank", "Bank-local clear and undo passed across two banks, held input, stale edits and saved reloads.", ""],
+["F003", "Actions", "Fixed locally", "Feature proposals", "Rehearsal timeline and conflict preview", "Timing, combination precedence, bank overlays and private payload redaction passed focused tests.", ""],
+["F004", "Devices", "Fixed locally", "Feature proposals", "Interactive device readiness screen", "Live shortcut and ownership report passed with simulated registration, device removal and reservation release. Reading status preserved output mode.", ""],
+["P002", "Profiles", "Partial", "Parity matrix", "Configurable independent layers", "Variable banks support set, next, previous and toggle across tabs. F002 adds bank-local clear and undo with stale-edit and held-input guards.", "P003 covers portable preview and P013 covers temporary layers. Confirm live bank navigation during hardware checks."],
+["P003", "Profiles", "Fixed locally", "Parity matrix", "Portable layer save/load/copy", "Versioned .tappy-bank.json export, import and copy passed exact-ID compatibility, stale preview, held control, history and round-trip tests.", ""],
+["P004", "Capabilities", "Partial", "Parity matrix", "Keyboard keys and chords", "Native searchable editor with named Windows actions, direct keys, media/browser keys, and generated modifier combinations · More than 1,500 catalog choices validated against the complete Windows output translation contract. balanced chord engine tests", "Physical output-witness checks and future locale/scan-code choice refinements"],
+["P009", "Capabilities", "Deferred", "Parity matrix", "Virtual Xbox output", "Optional adapter, never bundled driver · None", "Driver review and real output evidence"],
+["P024", "Capabilities", "Partial", "Parity matrix", "Rehearsal Mode", "Rehearsal suppresses macro output. F003 adds a live timeline, private payload redaction and combination precedence. Windows receives pass-through keys.", "Verify physical feedback, timing and overlap indications on a controller."],
+["P028", "Profiles", "Fixed locally", "Parity matrix", "Backups/rollback/portable/recovery", "Slot backup and restore retained unsaved edits. Interrupted writes, unchanged saves, damaged copies and history recovery passed. Recovery stayed disarmed across save and restart.", ""],
+["P029", "Capabilities", "Deferred", "Parity matrix", "Updates without telemetry", "Future Tappy-only opt-in endpoint · None", "Public release authorization"],
+["P030", "Profiles", "Fixed locally", "Parity matrix", "Immutable snapshots/migrations", "Sparse fixtures for schemas 1–6 passed canonical round trips. Corrected active bank ID casing. Unsupported future files remain in place even when fields change type.", ""],
+["P032", "Recovery", "Fixed locally", "Parity matrix", "Tappy Doctor", "Run Tappy Doctor shares four headless checks. Missing controller data isolated correctly. Published and extracted builds each passed with zero injected input.", ""],
+["P040", "Layout", "Fixed locally", "Parity matrix", "Batch/drag/compare/learn-all/search", "Batch copy and clear, comparison filtering and guided learning. Simulated tests verified selection scope, duplicate controls, stale layout rejection and learning progress.", ""],
+["P043", "Capabilities", "Deferred", "Parity matrix", "Usage heatmaps", "Local-only ControlId counts, disabled by default · None", "Privacy review and opt-in UI"]
+]
+</script>
+<script>
+const rows=JSON.parse(document.querySelector('#records').textContent), el=id=>document.getElementById(id);
+const phaseById={
+ "H001": "1 - Emergency recovery",
+ "M001": "1 - Emergency recovery",
+ "H002": "1 - Emergency recovery",
+ "H004": "1 - Emergency recovery",
+ "P025": "1 - Emergency recovery",
+ "H003": "2 - Physical device verification",
+ "H005": "2 - Physical device verification",
+ "M002": "2 - Physical device verification",
+ "M003": "2 - Physical device verification",
+ "P001": "2 - Physical device verification",
+ "P018": "2 - Physical device verification",
+ "P033": "2 - Physical device verification",
+ "P035": "2 - Physical device verification",
+ "P036": "2 - Physical device verification",
+ "M004": "3 - Concurrent output and cleanup",
+ "M005": "3 - Concurrent output and cleanup",
+ "P017": "3 - Concurrent output and cleanup",
+ "P019": "3 - Concurrent output and cleanup",
+ "M006": "4 - Runtime refactoring",
+ "M007": "4 - Runtime refactoring",
+ "M008": "4 - Runtime refactoring",
+ "M009": "5 - Advanced triggers",
+ "P012": "5 - Advanced triggers",
+ "P013": "5 - Advanced triggers",
+ "P014": "5 - Advanced triggers",
+ "P015": "5 - Advanced triggers",
+ "P016": "5 - Advanced triggers",
+ "M010": "6 - Optional keyboard suppression",
+ "P042": "6 - Optional keyboard suppression",
+ "M011": "6 - Optional keyboard suppression"
+};
+for(const phase of new Set(Object.values(phaseById)))el('phase').add(new Option(phase,phase));
+function add(parent,tag,text){const node=document.createElement(tag);node.textContent=text;parent.append(node);return node}
+for(const [id,index] of [['area',1],['state',2],['sheet',3]]){
+ for(const value of [...new Set(rows.map(row=>row[index]))].sort())el(id).add(new Option(value,value));
+}
+const attended=new Set(["M042","M043","M044","M045","M046","M047","F010","M032","M034","M036","M037","M038","M041","F007","F008","F009","M030","M031","M033","M035","M039","M040","F005","F006","M018","M019","M020","M021","M022","M023","M024","M025","M026","M027","M028","M029","M012","M013","M014","M015","M016","M017","P034","P005","P006","P007","P020","P021","P022","P008","P023","P038","P031","P041","P026","P027","P039","P044","M010","P037"]);
+for(const [name,total] of [['Records',rows.length],['Fixed locally',rows.filter(r=>r[2]==='Fixed locally').length],['Attended checks',rows.filter(r=>r[2]==='Attended' || attended.has(r[0])).length],['Open work',rows.filter(r=>r[2]!=='Fixed locally').length]]){
+ const tile=add(el('stats'),'div','');add(tile,'strong',total);add(tile,'small',name);
+}
+const remotePhase={
+"M042": "37 - Native Steam USB discovery and read-only input", "M043": "38 - Controller decoding and motion sensors", "M044": "39 - Real-time input monitoring", "M045": "40 - Virtual MIDI routing and DAW integration", "M046": "41 - Musical performance and expression", "M047": "42 - Identification and calibration",
+
+"F010":"32 - Creative integration",
+"M030": "25 - Unified safety and emergency control", "M031": "26 - Device identity and connection management", "M032": "27 - Universal configuration and recovery", "M033": "28 - Advanced analog engine", "M034": "29 - Macro and gesture engine", "M035": "30 - Application-aware workspaces", "M036": "31 - Visual controller designer", "M037": "32 - Creative integration", "M038": "33 - Advanced Tappy Doctor", "M039": "34 - Controller recording and simulation", "M040": "35 - Performance and reliability", "M041": "36 - Usability and onboarding", "F005": "30 - Application-aware workspaces", "F006": "28 - Advanced analog engine", "F007": "29 - Macro and gesture engine", "F008": "36 - Usability and onboarding", "F009": "29 - Macro and gesture engine",
+
+"M018": "13 - Universal controller architecture and discovery", "M019": "14 - Steam Controller 2026", "M020": "15 - Analog processing and calibration", "M021": "16 - Trackpads, motion and radial menus", "M022": "17 - Haptics and programmable feedback", "M023": "18 - Xbox, PlayStation and generic gamepads", "M024": "19 - Joysticks and HOTAS", "M025": "20 - Aviation throttles, yokes and pedals", "M026": "21 - Racing controllers and button boxes", "M027": "22 - Combined controllers and coordinated workspaces", "M028": "23 - Creative applications, MIDI and OSC", "M029": "24 - Hardware qualification and performance",
+
+"M012": "7 - Reliability and output protection", "M013": "8 - Offline controller design and simulation", "M014": "9 - Macro debugging, reusable actions and conditional logic", "M015": "10 - Workspace presets, search, aliases and mapping suggestions", "M016": "11 - Effective labels, overlay and printable maps", "M017": "12 - MIDI soft takeover and creative workflows",
+ "P011": "Remote 1 - Advanced macros",
+ "P010": "Remote 1 - Advanced macros",
+ "P005": "Remote 1 - Advanced macros",
+ "P006": "Remote 1 - Advanced macros",
+ "P007": "Remote 1 - Advanced macros",
+ "P020": "Remote 2 - Application intelligence",
+ "P019": "Remote 2 - Application intelligence",
+ "P021": "Remote 2 - Application intelligence",
+ "P022": "Remote 2 - Application intelligence",
+ "P008": "Remote 3 - MIDI and OSC",
+ "P023": "Remote 3 - MIDI and OSC",
+ "P038": "Remote 3 - MIDI and OSC",
+ "P031": "Remote 4 - Interface and diagnostics",
+ "P041": "Remote 4 - Interface and diagnostics",
+ "P026": "Remote 4 - Interface and diagnostics",
+ "P027": "Remote 4 - Interface and diagnostics",
+ "P039": "Remote 4 - Interface and diagnostics",
+ "P044": "Remote 4 - Interface and diagnostics",
+ "M010": "Remote 5 - Hardware preparation",
+ "P034": "Remote 5 - Hardware preparation",
+ "P037": "Remote 5 - Hardware preparation",
+ "E006": "Additional engineering",
+ "E007": "Additional engineering",
+ "E008": "Additional engineering",
+ "E009": "Additional engineering",
+ "E010": "Additional engineering",
+ "E011": "Additional engineering",
+ "E012": "Additional engineering",
+ "E013": "Additional engineering"
+};
+const remoteSteps=Object.fromEntries(rows.filter(r=>remotePhase[r[0]] && !attended.has(r[0])).map(r=>[r[0],r[6] || r[4]]));
+
+const joyrideEvidence=new Set(["M018","M019","M022","M027","M028"]);
+for(const name of new Set(Object.values(remotePhase)))el("phase").add(new Option(name,name));
+function render(){
+ const body=document.querySelector('main');body.replaceChildren();
+ for(const row of rows){
+ const [id,area,state,sheet,title,proof,next]=row;
+ const phase=[remotePhase[id],phaseById[id]].filter(Boolean).join(' / ');
+ const remote=['Fixed locally','Attended'].includes(state) ? '' : remoteSteps[id];
+ if(el('mode').value==='remote' && !remote)continue;
+ if(el('mode').value==='usb' && !/^M04[2-7]$/.test(id))continue;
+ if(el('mode').value==='workbench' && !/^(M03[0-9]|M04[01]|F00[5-9]|F010)$/.test(id))continue;
+ if(el('mode').value==='joyride' && !joyrideEvidence.has(id))continue;
+ if(el('mode').value==='physical' && state!=='Attended' && !attended.has(id))continue;
+ if(el('phase').value && ![remotePhase[id],phaseById[id]].includes(el('phase').value))continue;
+ if(!row.concat(phase,remote).join(' ').toLowerCase().includes(el('q').value.toLowerCase().trim()))continue;
+ if(['area','state','sheet'].some((key,i)=>el(key).value && (key==='state' && el(key).value==='open'?state==='Fixed locally':el(key).value!==row[i+1])))continue;
+ const card=add(body,'article','');card.id=id;add(card,'a',id).href='#'+id;
+ const copy=add(card,'div','');add(copy,'small',(phase ? phase+'  /  ' : '')+area+'  /  '+sheet);add(copy,'h3',title);
+ add(copy,'p',proof);if(next)add(copy,'small','Next · '+next);
+ if(remote && el('mode').value==='remote')add(copy,'p','Remote step · '+remote);
+ add(card,'span',state).className=state==='Fixed locally'?'done':'';
+ }
+ el('count').textContent=el('mode').value==='remote' && !rows.some(r=>remoteSteps[r[0]] && !['Fixed locally','Attended'].includes(r[2]))
+    ? 'No queued tasks in this remote batch. Choose All work to review partial features and attended checks.'
+    : body.children.length+' of '+rows.length+' records';
+}
+document.querySelector('.filters').oninput=render;
+el('reset').onclick=()=>{for(const key of ['area','state','sheet','phase','mode','q'])el(key).value='';render()};render();
+</script></html>

@@ -410,10 +410,9 @@ public sealed class ControllerProfile
             .GroupBy(layer => layer.Id, StringComparer.OrdinalIgnoreCase)
             .Select(group => group.Last())
             .ToList();
-        if (Layers.All(layer => !layer.Id.Equals(ActiveLayerId, StringComparison.OrdinalIgnoreCase)))
-        {
-            ActiveLayerId = Layers[0].Id;
-        }
+        // Legacy files can spell an active ID with different casing. Runtime lookup is exact.
+        ActiveLayerId = Layers.FirstOrDefault(layer =>
+            layer.Id.Equals(ActiveLayerId, StringComparison.OrdinalIgnoreCase))?.Id ?? Layers[0].Id;
 
         Layout ??= new ControllerLayoutDefinition();
         Layout.Normalize();

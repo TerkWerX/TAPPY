@@ -1821,3 +1821,33 @@ Rehearsal-on, no-held-keys check from blank Notepad: the remote session and targ
 focus must survive and Tappy must disarm. Only after that is confirmed may the
 held-output witness be repeated. No new physical pass, public release, driver
 change, security-policy change or certification follows from this patch.
+
+## D-047 — Explain neutral-state refusal without weakening the gate
+
+**Status:** Implemented and verified locally, 2026-09-28; not deployed to TESTBED.
+
+**Decision:** Retain the first blocking Windows virtual key from the same
+pre-arm check that refuses capture. Display its name and manual recovery
+guidance in full-contrast, wrapping text. Keep the existing monitored ranges,
+high-bit semantics, unknown-blocker refusal and explicit confirmation flow.
+Do not record typing history, inject unowned key releases or bypass the guard.
+
+The attended Shift/NumPad1 comparison reproduced End-down with Tappy closed.
+That does not identify the responsible input-stack component. D-046's shortcut
+therefore remains unaccepted on this setup despite its narrow F24 cleanup pass.
+No new shortcut is chosen by this decision; keyboard suitability and a separate
+attended precheck must precede another held-output test. Local verification and
+deployment boundaries are in `IDENTIFICATION_FEEDBACK_CHECKPOINT_2026-09-28.md`.
+
+## D-048 - Dedicated Pause/Break emergency stop (December 25, 2026)
+
+The owner confirmed a dedicated Pause/Break key and chose it for H001.
+Use VK_PAUSE (0x13) alone with MOD_NOREPEAT. This supersedes D-046.
+Keep the all-controller stop, registration warning and mouse and tray controls.
+Do not change profiles or frozen kits. Existing Pause assignments may interact
+with registration. Verify that separately before relying on them.
+
+H002 requires a matching build, neutral input including End, and an attended
+Rehearsal check with no held keys before any held-output test. Verify remote
+connection, foreground focus and disarm. Previous F24 results apply only to
+their original build.

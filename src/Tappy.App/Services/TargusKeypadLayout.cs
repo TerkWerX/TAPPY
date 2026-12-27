@@ -97,6 +97,9 @@ internal static class TargusKeypadLayout
             result.Rows.Add(new LayoutRowDefinition { Id = $"extra-{result.Rows.Count}", Controls = [extra] });
         }
         result.SnapToGrid = saved.SnapToGrid;
+        result.IsLayoutLocked = saved.IsLayoutLocked;
+        result.Zoom = saved.Zoom;
+        result.PhotoPaneWidth = saved.PhotoPaneWidth;
         if (!legacy)
         {
             result.GridColumns = saved.GridColumns;

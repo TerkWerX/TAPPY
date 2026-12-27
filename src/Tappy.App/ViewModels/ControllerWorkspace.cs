@@ -23,13 +23,20 @@ public sealed class ControllerTab : ObservableObject
     public MainViewModel ViewModel { get; }
     internal bool SetupRequested { get; set; }
     internal FireOledContentPlayer OledContentPlayer { get; } = new();
-    public string Header => $"Device {Slot} · {(ViewModel.HasControllerPhoto ? ViewModel.ControllerPhotoName : ViewModel.ActiveControllerLabel)} · {(ViewModel.IsRehearsal ? "Rehearsal" : "Normal output")}";
+    private string _alias = "";
+    internal string Alias
+    {
+        get => _alias;
+        set { _alias = value; Raise(nameof(Header)); }
+    }
+    public string Header => $"Device {Slot} · {(Alias.Length == 0 ? "" : Alias + " · ")} {(ViewModel.HasControllerPhoto ? ViewModel.ControllerPhotoName : ViewModel.ActiveControllerLabel)} · {(ViewModel.IsRehearsal ? "Rehearsal" : "Normal output")}";
 }
 
 /// <summary>Tabs are independent live sessions. Changing the visible tab never re-arms a device.</summary>
 public sealed partial class ControllerWorkspace : IAsyncDisposable
 {
     private readonly Func<int, IControllerRuntime> _factory;
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, IControllerRuntime> _startupOwners = new();
     private readonly Action<Action> _onUi;
     private readonly Action<TimeSpan, Action>? _onUiAfter;
     private readonly IAsyncDisposable? _resources;
@@ -55,6 +62,7 @@ public sealed partial class ControllerWorkspace : IAsyncDisposable
         _onUi = onUi;
         _onUiAfter = onUiAfter;
         _settingsPath = settingsPath;
+        LoadGestures(settingsPath);
         AnimationLibrary = animationLibraryStore;
         _typingSettingsPath = settingsPath is null ? null : settingsPath + ".typing-keyboard.json";
         try
@@ -77,16 +85,32 @@ public sealed partial class ControllerWorkspace : IAsyncDisposable
     private ControllerTab CreateTab()
     {
         var runtime = _factory(Tabs.Count + 1);
+        if (runtime is DeviceAwareControllerRuntime session)
+        {
+            session.InstallGestures(_gestureRules, _chordHub);
+            session.ClaimStartupIdentity = id => ReferenceEquals(_startupOwners.GetOrAdd(id, session), session);
+        }
         runtime.SetTypingKeyboardProtection(_typingKeyboard.PersistentId, _typingSettingsUnreadable);
         var vm = new MainViewModel(runtime, _onUi, _onUiAfter);
         vm.TypingKeyboardStatus = TypingKeyboardStatus;
         var tab = new ControllerTab(Tabs.Count + 1, runtime, vm);
+        vm.ManuallyConfirmed = choice =>
+        {
+            if (choice.IdentityConfidence == "Ambiguous") { return; }
+            foreach (var other in Tabs)
+            {
+                if (other != tab && other.Runtime is DeviceAwareControllerRuntime saved)
+                { saved.RetireDuplicateRestore(choice.PersistentId); }
+            }
+        };
         vm.NormalOutputGuard = () =>
-            !IsOutputStateConfirmedSafe
+            runtime.ReservedDevice is { } selected && HasDuplicateRestore(selected.PersistentId)
+                ? DuplicateInstructions
+                : GestureLoadError ?? (!IsOutputStateConfirmedSafe
                 ? "An output release could not be verified in another tab. Restart Tappy before enabling output."
                 : Tabs.Any(other => other.Runtime.IsIdentificationCaptureActive)
                     ? "Finish or stop device identification before enabling output in any tab."
-                    : null;
+                    : null);
         vm.IdentificationGuard = choice =>
         {
             if (Tabs.Any(other => other != tab && other.Runtime.ReservedDevice is { } reserved &&
@@ -96,6 +120,7 @@ public sealed partial class ControllerWorkspace : IAsyncDisposable
             // Identification is a setup operation, never an opportunity for a
             // physical test press on another tab to execute its mapping.
             foreach (var other in Tabs) { other.ViewModel.IsRehearsal = true; }
+            _startupOwners[choice.PersistentId] = runtime;
             return null;
         };
         Tabs.Add(tab);
@@ -118,9 +143,56 @@ public sealed partial class ControllerWorkspace : IAsyncDisposable
         { VisibleTabs.Insert(VisibleTabs.Count(other => other.Slot < tab.Slot), tab); }
     }
 
+    private const string DuplicateInstructions =
+        "Multiple tabs remember this controller. Use Emergency stop, select it again and click Identify to choose its saved mappings.";
+
+    private bool HasDuplicateRestore(string id) =>
+        Tabs.Count(t => t.Runtime is DeviceAwareControllerRuntime saved && saved.RememberedId == id) > 1;
+
+    internal sealed record ProfileOption(ControllerTab Tab, string Label);
+
+    internal IReadOnlyList<ProfileOption> ProfileOptions(MainViewModel source, ControllerChoice choice)
+    {
+        List<ProfileOption> options = [];
+        if (choice.IdentityConfidence == "Ambiguous" ||
+            Tabs.Any(t => t.ViewModel == source && t.Runtime.ReservedDevice is not null)) { return options; }
+        foreach (var tab in Tabs)
+        {
+            if (tab.Runtime is not DeviceAwareControllerRuntime runtime || runtime.ReservedDevice is not null) { continue; }
+            var count = runtime.SavedAssignmentCount(choice.PersistentId);
+            if (count is null && tab.ViewModel != source) { continue; }
+            var description = count is null ? "New setup" : $"{count} saved assignments";
+            options.Add(new(tab, $"Device {tab.Slot} · {description}"));
+        }
+        return options;
+    }
+
+    internal bool SelectProfile(MainViewModel source, ControllerChoice choice, ControllerTab target)
+    {
+        if (source.SelectedDevice != choice || !ProfileOptions(source, choice).Any(o => o.Tab == target)) { return false; }
+        var live = target.ViewModel.Devices.FirstOrDefault(d => d.ProviderId == choice.ProviderId &&
+            d.PersistentId == choice.PersistentId && d.SessionId == choice.SessionId);
+        if (live is null) { return false; }
+        target.SetupRequested = true;
+        UpdateTabVisibility(target);
+        target.ViewModel.SelectedDevice = live;
+        var previous = Tabs.First(t => t.ViewModel == source);
+        if (target != previous && previous.Runtime.ReservedDevice is null)
+        {
+            previous.SetupRequested = false;
+            UpdateTabVisibility(previous);
+        }
+        return true;
+    }
+
     public async Task InitializeAsync()
     {
         foreach (var tab in Tabs) { await tab.ViewModel.InitializeAsync().ConfigureAwait(true); }
+        foreach (var tab in Tabs)
+        {
+            if (tab.Runtime.ReservedDevice is { } choice && HasDuplicateRestore(choice.PersistentId))
+            { tab.ViewModel.ReportStatus(DuplicateInstructions); }
+        }
     }
 
     public async Task<ControllerTab> AddAsync()
@@ -216,8 +288,11 @@ public sealed partial class ControllerWorkspace : IAsyncDisposable
         Tabs.Where(tab => tab.Runtime.GetControllerLedColorCapability()?.ModelId == MidiControllerModelCatalog.AkaiFireV1Id)
             .Select(tab => tab.Runtime.SendFireOledDiagnosticPattern())
             .ToArray();
+    internal long StopGeneration { get; private set; }
+
     public RuntimeOperation EmergencyStop(string reason)
     {
+        StopGeneration++;
         var succeeded = true;
         foreach (var tab in Tabs)
         {
@@ -266,5 +341,39 @@ public sealed partial class ControllerWorkspace : IAsyncDisposable
             catch (Exception exception) { errors.Add(exception); }
         }
         if (errors.Count > 0) { throw new AggregateException("Tappy could not close every device resource.", errors); }
+    }
+
+    internal string ReadinessReport(bool hotkeyRegistered)
+    {
+        var shortcut = hotkeyRegistered ? "registered" : "unavailable. Use the Emergency stop button";
+        var lines = new List<string>
+        {
+            $"Emergency shortcut {Tappy.Windows.ProductIdentity.EmergencyHotKeyDisplayText} · {shortcut}",
+            TypingKeyboardStatus
+        };
+        if (!IsOutputStateConfirmedSafe) { lines.Add("Output cleanup needs attention. Restart Tappy."); }
+        lines.Add("\nDevice tabs");
+        var claimed = new HashSet<string>();
+        foreach (var tab in Tabs)
+        {
+            var owner = tab.Runtime.ReservedDevice;
+            var label = owner is null ? "No reservation" : $"{owner.DisplayName} [{owner.DeviceTag}]";
+            if (owner is not null) { claimed.Add(owner.PersistentId); }
+            var state = tab.Runtime is DeviceAwareControllerRuntime runtime
+                ? runtime.ReadinessStatus() : "Details unavailable";
+            if (tab.Runtime is DeviceAwareControllerRuntime saved && saved.RememberedId is { } id && HasDuplicateRestore(id))
+            { state += " Multiple tabs remember this device. Identify it in one tab."; }
+            lines.Add($"Device {tab.Slot} · {label}\n{state}");
+        }
+        lines.Add("\nAvailable inputs without a reservation");
+        var available = Tabs.SelectMany(t => t.Runtime.Devices).DistinctBy(d => (d.ProviderId, d.SessionId))
+            .Where(d => !claimed.Contains(d.PersistentId)).ToArray();
+        if (available.Length == 0) { lines.Add("None detected"); }
+        foreach (var device in available)
+        {
+            var status = device.IsProtectedForTyping ? "Protected for typing" : device.IdentityConfidence;
+            lines.Add($"{device.DisplayName} [{device.DeviceTag}] · {status}");
+        }
+        return string.Join("\n\n", lines);
     }
 }

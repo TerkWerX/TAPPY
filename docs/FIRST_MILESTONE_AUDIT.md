@@ -8,6 +8,11 @@ The subsequent [Ctrl+Alt+Esc checkpoint](EMERGENCY_SHORTCUT_CHECKPOINT_2026-09-2
 has 966 passing tests, but its attended shortcut attempt failed amid a Chrome
 Remote Desktop conflict. D-046 replaces the chord with Ctrl+Shift+Backspace;
 this historical audit does not prefill a physical result for the replacement.
+The later [Backspace checkpoint](BACKSPACE_SHORTCUT_CHECKPOINT_2026-09-27.md) now
+records the actually completed Rehearsal-only shortcut precheck and held-F24
+global shortcut result with matching evidence and operator observations. It does
+not close Targus held-unplug, every independent mouse/tray recovery step, or the
+recovered re-identification issue. The original audit rows below remain historical.
 
 ## Outcome
 

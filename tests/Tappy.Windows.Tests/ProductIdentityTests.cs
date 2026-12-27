@@ -18,9 +18,9 @@ public sealed class ProductIdentityTests
         Assert.Equal(
             "https://api.github.com/repos/TerkWerX/TAPPY/releases/latest",
             ProductIdentity.UpdateEndpointUrl);
-        Assert.Equal(0x08u, ProductIdentity.EmergencyHotKeyVirtualKey);
-        Assert.Equal(0x0006u, ProductIdentity.EmergencyHotKeyModifiers);
-        Assert.Equal("Ctrl+Shift+Backspace", ProductIdentity.EmergencyHotKeyDisplayText);
+        Assert.Equal(0x13u, ProductIdentity.EmergencyHotKeyVirtualKey);
+        Assert.Equal(0u, ProductIdentity.EmergencyHotKeyModifiers);
+        Assert.Equal("Pause/Break", ProductIdentity.EmergencyHotKeyDisplayText);
     }
 
     [Fact]

@@ -224,6 +224,11 @@
                        ToolTip="Choose device tabs with the mouse. Pass-through keypad keys cannot switch tabs.">
                 <Button x:Name="AddDeviceTabButton" DockPanel.Dock="Right" Content="+ Add device"
                         Click="AddDeviceTab_OnClick" AutomationProperties.Name="Add independent controller tab" />
+                <Button DockPanel.Dock="Right" Content="Steam USB" Click="SteamUsbClick" />
+                <Button DockPanel.Dock="Right" Content="Offline designer" Click="DesignerClick" />
+                <Button DockPanel.Dock="Right" Content="Device readiness" ToolTip="View device status and run Tappy Doctor" Click="Readiness_OnClick" />
+                <Button DockPanel.Dock="Right" Content="Profile history" Click="ProfileHistory_OnClick"
+                        ToolTip="Review previous local versions and restore one in Rehearsal" />
                 <ListBox x:Name="DeviceTabs" SelectionChanged="DeviceTabs_OnSelectionChanged"
                          IsTextSearchEnabled="False"
                          Background="{DynamicResource PanelBrush}" BorderThickness="0"
@@ -276,8 +281,8 @@
                             <Button Content="Identify this device" Click="BeginIdentification_OnClick"
                                     AutomationProperties.Name="Begin selected controller identification" />
                         </WrapPanel>
-                        <TextBlock Text="{Binding IdentificationStatus}" TextWrapping="Wrap" Margin="0,2,0,8"
-                                   Foreground="{DynamicResource MutedTextBrush}" AutomationProperties.LiveSetting="Polite" />
+                        <TextBlock x:Name="IdentificationFeedback" Text="{Binding IdentificationStatus}" TextWrapping="Wrap" Margin="0,2,0,8"
+                                   Foreground="{DynamicResource TextBrush}" AutomationProperties.LiveSetting="Polite" />
                         <TextBlock Text="While identification is armed, use the mouse to confirm; focused buttons ignore keyboard activation."
                                    TextWrapping="Wrap" FontSize="11" Margin="0,0,0,8"
                                    Foreground="{DynamicResource MutedTextBrush}" />
@@ -309,6 +314,20 @@
                         <Button Content="{Binding AssignmentEditorButtonLabel}" Click="OpenAssignmentEditor_OnClick"
                                 IsEnabled="{Binding CanAssignSelectedControl}" Margin="0,8,0,10"
                                 AutomationProperties.Name="Build or edit the selected control assignment" />
+                        <WrapPanel>
+                            <Button Content="Clear mapping" Click="ClearAssignment_OnClick"
+                                    IsEnabled="{Binding SelectedControlHasAssignment}"
+                                    ToolTip="Clear this assignment in the current bank only" />
+                            <Button Content="Undo clear" Click="UndoClear_OnClick"
+                                    ToolTip="Restore the last mapping cleared in this bank during this confirmation" />
+                        </WrapPanel>
+                        <Button Content="Studio tools…" Click="StudioClick" />
+                        <Button Content="Bank tools…" Click="BankTools_OnClick"
+                                ToolTip="Compare, copy, import or export mappings. Switches all tabs to Rehearsal." />
+                        <Button Content="Gestures and sequences…" Click="Gestures_OnClick"
+                                ToolTip="Configure the selected control or remove saved gestures. Switches all tabs to Rehearsal." />
+                        <Button Content="Preview in Rehearsal…" Click="RehearsalPreview_OnClick"
+                                ToolTip="Switch all tabs to Rehearsal and inspect timing and conflicts without running macros" />
                         <Button Content="Bank control…" Click="OpenBankControl_OnClick"
                                 IsEnabled="{Binding CanAssignSelectedControl}" Margin="0,0,0,10"
                                 ToolTip="Use this button to change banks on this controller or another confirmed controller." />

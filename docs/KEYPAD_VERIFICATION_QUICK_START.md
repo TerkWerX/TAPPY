@@ -50,15 +50,16 @@ no hard-coded `C:\TAPPY` path or writes into another checkout are required.
 |---|---|---|
 | Suppression (T05) | ON | `pwsh -NoProfile -File .\Run-KeypadCheck.ps1 -Scenario rehearsal -Arm`; press/release keypad 1 once |
 | Normal hold/repeat (T06) | OFF | `pwsh -NoProfile -File .\Run-KeypadCheck.ps1 -Scenario basic -Arm`; hold 1 through repeat, then release when prompted |
-| Global emergency stop (T09) | OFF | `pwsh -NoProfile -File .\Run-KeypadCheck.ps1 -Scenario emergency-stop -Arm`; hold 1 through repeat, invoke **Ctrl+Shift+Backspace** on the primary keyboard before releasing 1 |
+| Global emergency stop (T09) | OFF | `pwsh -NoProfile -File .\Run-KeypadCheck.ps1 -Scenario emergency-stop -Arm`; hold 1 through repeat, invoke **Pause/Break** on the primary keyboard before releasing 1 |
 | Held-unplug (T10) | OFF | `pwsh -NoProfile -File .\Run-KeypadCheck.ps1 -Scenario held-unplug -Arm`; wait for the unplug prompt, unplug the pad while holding 1, and keep it held until the result |
 
-The current emergency shortcut is **Ctrl+Shift+Backspace** (no Esc, Alt, Fn or function key).
+The current emergency shortcut is **Pause/Break** (press Pause alone, without Ctrl, Shift, Alt or Fn).
 Older frozen kits retain their original shortcut; do not pair a new launcher
 with an older app or modify a frozen kit. Use the complete matching updated kit.
 Another application can reserve the shortcut; if Tappy reports registration
 failure, stop and review it. Mouse and tray Emergency stop remain available.
 
+First confirm neutral input, including End. Stop if any key remains down.
 Before the first held-output emergency test on a new setup, check the shortcut
 with **both pads in Rehearsal, all keys released, and a blank Notepad window
 focused on TESTBED**. Press it on TESTBED's typing keyboard without holding a
@@ -71,7 +72,7 @@ it conflicts with Chrome Remote Desktop's disconnect shortcut.
 
 Keep the witness console focused and do not type unrelated input. Ctrl+C aborts
 the witness but does **not** release Tappy-owned output. Use Tappy's emergency
-chord or mouse/tray Emergency stop for stuck output. Restore Rehearsal ON after
+key or mouse/tray Emergency stop for stuck output. Restore Rehearsal ON after
 each check. A failed/aborted check stays failed/aborted; stop for review.
 
 ## What gets saved, and what still needs you
@@ -86,7 +87,7 @@ need to remember an exit code. Raw reports remain in
 console transcript. Do not run concurrent witnesses.
 
 The launcher validates a matching report and all required assertions; it cannot
-prove device attribution, that USB was physically removed, emergency-chord
+prove device attribution, that USB was physically removed, emergency-key
 ordering, UI appearance, or profile restoration. Copy `RECORD_TEMPLATE.md` into
 an `artifacts` subfolder and record those observations. Do not edit the template
 into a pass or paste macro bodies/raw device paths.

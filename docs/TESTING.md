@@ -1,17 +1,149 @@
 # Testing and evidence record
 
+[Tappy master checklist](TAPPY_MASTER_CHECKLIST.html) · December 27, 2026 · [Studio guide](STUDIO.md) · 1,261 passing tests. Phases 7–12 have local implementations. [Joyride rehearsal guide](JOYRIDE.md) covers phases 13–24. [Steam MIDI and surface rehearsal](WORKBENCH.md) covers phases 25–36. [Wired Steam MIDI](STEAM_USB.md) covers phases 37–42. Attended verification remains open.
+
+## December 26 phases 7–12 • continuation
+
+Joyride Release run passed 1,261 tests with zero skipped or failed. Core passed 297, Windows 360, App 501, Input Broker 16, G13 HIL tool 25 and Output Witness 62. The locked local cache and isolated SDK 10.0.112 staging tree were used because the pinned 10.0.400 SDK is unavailable. Release built with zero warnings and errors. Format verification, workspace recovery fixtures, seven portable input checks and twelve unarmed verification bundle checks passed.
+
+Ten additional cases cover hold expiry, held conditions, absolute MIDI pickup, three overlap modes, virtual holds, spatial reference redaction, workspace identity checks and independent template layouts. No physical controller, real command, Windows focus transfer, live output, production workspace recall or print acceptance was exercised. A passing identity test does not establish transactional recall. The offline walkthrough projects stored steps and timing. It does not emulate an entire Windows session.
+
+## December 26 phases 7–12 • initial development
+
+Release built without warnings or errors in the isolated SDK 10.0.112 staging tree. All 1,127 tests passed with no skips. Core 206, Windows 324, App 494, Input Broker 16, G13 HIL tool 25 and Output Witness 62. New tests cover ambiguous MIDI output names, stored step projection after bank round trip and simulated pickup. Live and visual acceptance remain open.
+
+## December 26 remote phases and engineering
+
+Release build succeeded with zero warnings or errors. All 1,124 tests passed, with zero failed or skipped. Core passed 206, Windows 323, App 492, Input Broker 16, G13 HIL tool 25 and Output Witness 62. This adds 28 cases since the earlier 1,096-test run. The pinned SDK 10.0.400 was unavailable. The isolated ignored staging tree used SDK 10.0.112 and a locked restore from the local package cache. The project SDK pin is unchanged.
+
+- Editor tests cover paired save, timed additions, context expansion and catalog key support. Scene tests cover explicit activation, replacing rules and changing foreground between press and release. No target applications were driven.
+- Packet previews, synthetic HID reports, filter interruption and test-publisher verification ran without device access. Production trust remains empty. No driver was installed or armed.
+- EngineSoakTests measured an isolated Release sample of 6.80 µs median, 10.90 µs p95 and 12.20 µs p99 per synthetic press/release pair. These include the recording sink and exclude physical input, UI and output-device latency. An isolated repeat run with TAPPY_SOAK_SECONDS=65 completed 238 simulated days (20,563,200 pairs) in 65.1 seconds. The process ended four handles and 325,264 managed bytes above baseline. A subsequent five-minute run completed 1,318 simulated days (113,875,200 pairs) and ended two handles and 555,520 managed bytes above baseline. These accelerated samples do not establish day-long desktop stability. The final full build ran after the repeat test released its assembly lock.
+- TriggerSimulator tests exercise joystick hysteresis, clock transport and frame validation. The shortcut tests used a synthetic writer in temporary directories. No Windows startup setting was changed. Actual sign-in and tray behavior remain unverified.
+- A separate EditorLifetimeRegression run with TAPPY_EDITOR_CYCLES=500 constructed, switched and closed 500 hidden WPF editors in nine seconds. Process handle growth stayed below 128. This exercises window lifetime without MIDI enumeration or a visible desktop.
+- Formatting verification, seven portable input checks, twelve unarmed bundle checks and tools/Test-Workspace.ps1 passed. The workspace fixture covered a nested device profile, retained rollback and rejection of altered data. No real profile was restored.
+
+Use [Studio guide](STUDIO.md) for controls and limitations. The checklist separates remaining remote work from attended checks.
+
+## December 26 bank, recovery and Doctor checks · P003, P028, P030, P032 and P040
+
+The local Release build had zero warnings or errors. All 1,096 tests passed with zero failed or skipped. Core passed 200, Windows 320, App 473, Input Broker 16, G13 HIL tool 25 and Output Witness 62. The 27 new cases comprise 12 BankToolsTests, nine MigrationTests and six AtomicProfileStoreTests cases. Formatting, seven portable input checks and twelve unarmed kit checks passed.
+
+- P003 and P040 covered ID mismatches, retained mappings, held and stale targets, action validation, batch selection, learning and history. See [Bank tools](BANK_TOOLS.md).
+- P028 covered failed replacement before commit, unchanged saves, damaged fallback copies, unsaved edits, recovery from older history and manual re-identification across restart. Interruption was simulated.
+- P030 used sparse synthetic profiles tagged with versions 1 through 6. Newer schemas with unknown field types were preserved on load and save.
+- P032 shared the four readiness checks with the interactive runner. A missing registry still allowed the independent profile and Rehearsal checks. The local self-contained Windows build and fresh ZIP extraction each returned exit code 0 with all four checks passing and zero injected input. Local reports are in the ignored staging folder under bank-smoke-20261226002259.
+
+The isolated run used SDK 10.0.112 with locked local packages. H006 remains open for a clean candidate built with pinned SDK 10.0.400. No physical device operation or manual WPF acceptance was performed.
+
+## December 26 gesture checks · P012, P013, P014 and P016
+
+The local Release build passed all 1,069 tests with zero skipped or failed. Core passed 191, App 461, Windows 314, Input Broker 16, Output Witness 62 and G13 HIL tool 25. This adds 27 engine cases and three app integration cases to the previous 1,039. The isolated build used SDK 10.0.112 and local locked packages because pinned SDK 10.0.400 was unavailable. Zero build warnings or errors. Formatting, seven portable checks and twelve unarmed kit checks passed.
+
+GestureTests uses simulated devices, a shared monotonic clock for pairs and recording outputs. GestureIntegrationTests covers local save, restart, removal, corrupt settings preservation and a delayed tap with a real timer and fake device. No native input, physical latency or manual WPF editor result is claimed. P014 stays attended until a physical pair is verified. See [trigger policy and operator steps](TRIGGER_POLICY.md).
+
+## December 25 remote runtime checks · M004 through M009
+
+The final isolated Release build used SDK 10.0.112 with locked local packages because the pinned SDK 10.0.400 was unavailable. Zero build warnings or errors. All 1,039 tests passed with zero skipped across Core (164), Windows (314), App (458), G13 HIL tool (25), Output Witness (62) and Input Broker (16). Seven portable checks and twelve unarmed kit checks passed.
+
+| ID | Evidence and limits |
+|---|---|
+| M004 | Twenty rounds with three concurrent output scopes. One final release per keyboard, mouse and MIDI target, no pending owners or late presses. Separate runtime coverage for held bank refusal and unplug. |
+| M005 | Simulated keyboard dispatch blocked during stop. Successful and rejected releases returned within one second after unblocking. A rejected release raised a fault, retained ownership and succeeded on retry. Native timing and focused witness remain open. |
+| M006 | Reconnect during a blocked save preserves the original snapshot. Shutdown disarms and drains an in-progress restore. See [runtime transitions](RUNTIME_TRANSITIONS.md). |
+| M007 | Full suite passed after session extraction, including protected typing, duplicate restoration and lifecycle cases. |
+| M008 | Each persistence, bank and cleanup extraction passed the then-current 1,026 tests. |
+| M009 | Thirteen [trigger policy](TRIGGER_POLICY.md) cases exercise proposed timing boundaries with a simulated clock. The reference model lives in tests only. |
+
+No physical verification or deployment was performed. Earlier attended evidence stays scoped to its original build.
+
+## December 25 Pause/Break checks · H001 and M001
+
+The owner selected Pause/Break alone. The local Release build had zero warnings and errors. All 1,021 tests passed with zero skipped across App (456), Windows (311), Core (151), Output Witness (62), G13 HIL tool (25) and Input Broker (16). The isolated build used SDK 10.0.112 and locked local packages because pinned SDK 10.0.400 was unavailable. Seven portable input checks and twelve unarmed kit checks passed.
+
+EmergencyHotkeyServiceTests cover VK_PAUSE with only MOD_NOREPEAT, registration failure, recovery hints, retry and disposal. PauseBreakDisarmsIdleRehearsalWithoutRealRegistration routes a simulated message to an idle confirmed workspace and checks disarm without output. ProductIdentityTests check the manifest and help text.
+
+H002 and H004 remain attended. No real shortcut was registered in the new test. Existing profiles can emit Pause. Check for unintended stops and modifier interactions separately. Old kits and historical results retain their original shortcut.
+
+## December 25 feature checks · F001–F004
+
+The Release build had zero warnings and errors. All 1,020 tests passed with zero skipped. App passed 455 including eight new Feature_ tests, Core 151, Windows 311, Input Broker 16, G13 HIL tool 25 and Output Witness 62. Formatting, seven portable checks and twelve unarmed kit checks passed. The isolated build used SDK 10.0.112 and locked local packages because pinned SDK 10.0.400 was unavailable.
+
+| ID | Tested behavior |
+|---|---|
+| F001 | Profile history retains up to 20 versions per slot, including private text and commands on disk. Restore preserves unsaved edits for recovery and requires fresh confirmation in Rehearsal. |
+| F002 | Clear and undo stay within a bank. Held inputs and newer edits prevent unsafe changes. Saved changes survive reload. |
+| F003 | The rehearsal timeline shows programmed offsets, combination precedence and bank overrides while hiding private payloads. |
+| F004 | The readiness report reflects shortcut availability, tab reservations and disconnected devices without changing output mode. |
+
+Manual checks remain open. With test profiles, review the history dialog, clear and undo across two banks, and inspect overlapping combinations in Rehearsal. Verify the readiness screen during physical disconnect and reconnect, and check the emergency shortcut separately.
+
+## December 25 engineering checks · E001–E005
+
+The local Release run passed 1,012 tests with zero skipped or failed. Core passed 151, Windows 311, App 447, Input Broker 16, G13 HIL tool 25 and Output Witness 62. This includes the original 13 assessment cases and ten new Engineering_ cases. The build had zero warnings and errors. The same isolated SDK and locked cache procedure described below was used. All seven portable input checks and twelve unarmed kit checks passed.
+
+| ID | Behavior and evidence |
+|---|---|
+| E001 | Simulated program and PowerShell launches stalled while stop released a held key within the one-second test deadline. Once handed to Windows, a launch may still complete. Stop cancels subsequent steps. |
+| E002 | Two assignments shared one mouse button. A click with a rejected up retained ownership for cleanup retry. |
+| E003 | The shared action scheduler admits 64 workers and reserves 200 output units in a rolling second. Chords reserve two units per key, Unicode text two per UTF-16 unit, and a mouse click two. Direct key mappings retain their own guard. Owned releases bypass throttling. Tests cover cancellation, capacity rejection, paired releases, pacing recovery and text duration. The 30-second pass and 20-second repeat limits still apply during contention. |
+| E004 | Independent simulated ports held the same note on A and B. Releasing B preserved A. Each selected destination keeps its own handle until disposal. |
+| E005 | With duplicate remembered IDs, normal output is blocked. Use Emergency stop, choose the device, then Identify to pick a saved slot. Confirm and save. The restart test restored only slot 2 and verified both profiles retained their assignments. |
+
+The output checks used fake backends. The picker logic was tested through the workspace. Physical devices, interactive picker use and live launch latency still require attended testing.
+
+## December 25 local repair run
+
+R001 through R012 in the checklist cover 13 passing Assessment_ cases. The saved repeat restriction has one test each for program and PowerShell actions. The regression fixtures use temporary profiles, simulated devices and recording outputs.
+
+The full Release run passed Core 151, Windows 302, App 446, Input Broker 16, G13 HIL tool 25 and Output Witness 62 with zero skips. The build produced zero warnings or errors. Portable input checks passed 7 of 7 and unarmed kit checks passed 12 of 12.
+
+The isolated build used installed SDK 10.0.112 with roll-forward disabled and a locked restore from the local cache. The repository SDK pin is unchanged. No physical test, driver operation, package release or deployment was performed. Earlier entries below describe their own checkpoints.
+
 This record separates deterministic software evidence from packaged-artifact and
 physical-hardware evidence. Passing automated tests does not certify a controller,
 prove 6KRO/NKRO behavior, or establish physical latency.
 
-## 2026-09-27 Ctrl+Shift+Backspace replacement (current candidate)
+## 2026-09-28 identification feedback (local worktree only)
+
+The pre-arm keyboard-neutral check now names its first blocking Windows key and
+provides manual recovery guidance. Its monitored-key predicate and refusal gate
+are unchanged; there is no injected recovery or key-history storage. All **989
+tests** pass (Core 151, Windows 301, App 434, Input Broker 16, G13 HIL 25, Output
+Witness 62), with none failed or skipped. Formatting and diff checks pass. The
+actual bound feedback fragment was rendered and inspected in Dark, Light and
+HighContrast. See the [local checkpoint](IDENTIFICATION_FEEDBACK_CHECKPOINT_2026-09-28.md).
+
+This patch has not been packaged or deployed. The frozen TESTBED candidate below,
+profiles and emergency shortcut are unchanged. The Shift/NumPad1 root cause,
+post-comparison recovery and a replacement shortcut remain unverified.
+
+## 2026-09-27 Ctrl+Shift+Backspace replacement (deployed candidate; acceptance blocked)
 
 Candidate `84c7e6dc3ce61344eae03110d8d64ba05f647398` replaces the conflicting
 shortcut. A fresh detached clone passes the zero-warning/error Release build,
 966 .NET tests, 7 provenance checks, 12 unarmed kit checks, formatting and both
 zero-input readiness audits. The app/tools/instructions share one clean revision.
 See [the replacement checkpoint](BACKSPACE_SHORTCUT_CHECKPOINT_2026-09-27.md) for
-hashes and the required no-held-output precheck. No physical pass is claimed.
+hashes and attended results. The no-held-output shortcut precheck passed. Two
+matching emergency-stop/basic witness reports also passed all sixteen assertions
+with one balanced F24 down/up each; the owner confirmed held-key shortcut ordering,
+disarming and restored Rehearsal for the reported test. This credits the held-key
+global shortcut check, not all T09 mouse/tray steps, Targus held-unplug, or driver
+certification. A recovered re-identification issue remains open for diagnosis.
+Subsequent interactive snapshots confirmed End (`VK_END`) remained down in
+Windows, preventing fresh identification. The witness only counts NumPad1/F24,
+not End; its narrow pass must not be promoted to a clean global-state or complete
+shortcut-acceptance claim. A subsequent manual-recovery snapshot confirms all
+keys released; the owner then confirmed both pads could be re-added with their
+assignments intact. This verifies recovery, not a fix for the cause of End-down.
+The subsequent Tappy-closed comparison ended neutral for held 1 alone, but
+reported only End down after adding/releasing Shift while 1 stayed held. Both
+trials began neutral, had no Tappy/witness process at either checkpoint, and
+included operator confirmation. This reproduces the trigger independently of
+Tappy, not a diagnosis of the responsible Windows/device/input-software component
+or a permanent fix. See the checkpoint for the diagnostic evidence.
+Held-unplug remains on hold.
 
 ## 2026-09-27 Ctrl+Alt+Esc follow-up (superseded after failed attended check)
 
@@ -227,7 +359,7 @@ true` since this session's changes are uncommitted). It ran all 897 tests, recor
 every package lock, verified the allowlisted payload, and executed both the actual
 published `Tappy.exe` and a fresh copy extracted from the portable ZIP. Each
 readiness run passed `controller-registry`, `profile-round-trip`,
-`rehearsal-no-output`, and `tappy-doctor`, with `injectedInputCount: 0`.
+`rehearsal-no-output`, `joyride-rehearsal`, and `tappy-doctor`, with `injectedInputCount: 0`.
 `Tappy-0.1.0-Portable-x64.zip` SHA-256 `B6A6CB53D4E199888925043C334ED2631205212FA7A7BD8354DCB84CBF852D27`;
 extracted `Tappy.exe` SHA-256
 `E394A7F507916273814185D68EAC8E8D0323156620440E260290B929D05947ED` — identical to

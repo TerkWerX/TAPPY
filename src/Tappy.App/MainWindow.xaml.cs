@@ -105,8 +105,11 @@ public partial class MainWindow : Window
         _oledContentTimer.Tick += (_, _) => _workspace?.TickOledContent(DateTimeOffset.UtcNow);
     }
 
-    private Runtime.RuntimeOperation StopAll(string reason) =>
-        _workspace?.EmergencyStop(reason) ?? _viewModel.EmergencyStop(reason);
+    private Runtime.RuntimeOperation StopAll(string reason)
+    {
+        try { return _workspace?.EmergencyStop(reason) ?? _viewModel.EmergencyStop(reason); }
+        finally { StopJoyride?.Invoke(); }
+    }
 
     private void StopBackgroundWork()
     {
@@ -257,6 +260,8 @@ public partial class MainWindow : Window
             _reconnectTimer.Start();
             _animationTimer.Start();
             _oledContentTimer.Start();
+            try { if (StudioData.Read<bool>("minimized.json")) WindowState = WindowState.Minimized; }
+            catch (Exception) { _viewModel.ReportStatus("Could not read startup preferences."); }
         }
         catch (Exception exception)
         {
@@ -327,7 +332,49 @@ public partial class MainWindow : Window
         e.Handled = true;
 
     private void RefreshDevices_OnClick(object sender, RoutedEventArgs e) => _viewModel.RefreshDevices();
-    private void BeginIdentification_OnClick(object sender, RoutedEventArgs e) => _viewModel.BeginIdentification();
+    private void BeginIdentification_OnClick(object sender, RoutedEventArgs e)
+    {
+        var source = _viewModel;
+        if (_workspace is null || source.SelectedDevice is not { } choice)
+        { source.BeginIdentification(); return; }
+        var options = _workspace.ProfileOptions(source, choice);
+        if (options.Count < 2) { source.BeginIdentification(); return; }
+
+        foreach (var tab in _workspace.Tabs) { tab.ViewModel.IsRehearsal = true; }
+        var generation = _workspace.StopGeneration;
+        var panel = new StackPanel { Margin = new Thickness(20) };
+        panel.Children.Add(new TextBlock
+        {
+            Text = $"{choice.DisplayName} · ID {choice.DeviceTag}\nChoose a setup, then identify and confirm the controller. Other mappings stay saved.",
+            TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(0, 0, 0, 12)
+        });
+        var window = new Window
+        {
+            Owner = this,
+            Title = "Choose controller mappings",
+            Width = 430,
+            SizeToContent = SizeToContent.Height,
+            MaxHeight = SystemParameters.WorkArea.Height * 0.8,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            Content = new ScrollViewer { Content = panel, VerticalScrollBarVisibility = ScrollBarVisibility.Auto },
+            Background = Background,
+            Foreground = Foreground
+        };
+        ControllerTab? target = null;
+        foreach (var option in options)
+        {
+            var button = new System.Windows.Controls.Button { Content = option.Label, Margin = new Thickness(2) };
+            button.Click += (_, _) => { target = option.Tab; window.DialogResult = true; };
+            panel.Children.Add(button);
+        }
+        panel.Children.Add(new System.Windows.Controls.Button { Content = "Cancel", IsCancel = true });
+        if (window.ShowDialog() != true || target is null || generation != _workspace.StopGeneration) { return; }
+        if (!_workspace.SelectProfile(source, choice, target))
+        { source.ReportStatus("Device changed. Refresh the list and try again."); return; }
+        DeviceTabs.SelectedItem = target;
+        target.ViewModel.BeginIdentification();
+    }
     private void ConfirmController_OnClick(object sender, RoutedEventArgs e) => _viewModel.ConfirmController();
     private void OpenAssignmentEditor_OnClick(object sender, RoutedEventArgs e)
     {
@@ -348,13 +395,21 @@ public partial class MainWindow : Window
             editContext.ExistingAssignment)
         {
             Owner = this,
+            ControlName = sourceViewModel.SelectedControlId,
+            BankName = sourceViewModel.SelectedBankId?.ToString(),
             SaveAssignment = (keyboard, action) => action is not null
                 ? sourceViewModel.AssignControllerAction(editContext.Target, action)
                 : keyboard is not null
                     ? sourceViewModel.AssignKeyboardMapping(editContext.Target, keyboard)
                     : Runtime.RuntimeOperation.Failed("The assignment editor did not produce an assignment."),
         };
-        if (_workspace is not null) { _workspace.BankControlsPaused = true; }
+        if (_workspace is not null)
+        {
+            foreach (var tab in _workspace.Tabs) tab.ViewModel.IsRehearsal = true;
+            if (!_workspace.IsOutputStateConfirmedSafe) { editor.Close(); return; }
+            _workspace.BankControlsPaused = true;
+        }
+        else _viewModel.IsRehearsal = true;
         try { editor.ShowDialog(); }
         finally { if (_workspace is not null) { _workspace.BankControlsPaused = false; } }
     }
@@ -402,7 +457,13 @@ public partial class MainWindow : Window
                 return vm.SaveBankControlAsync(context.Target, binding);
             }
         };
-        if (_workspace is not null) { _workspace.BankControlsPaused = true; }
+        if (_workspace is not null)
+        {
+            foreach (var tab in _workspace.Tabs) tab.ViewModel.IsRehearsal = true;
+            if (!_workspace.IsOutputStateConfirmedSafe) { editor.Close(); return; }
+            _workspace.BankControlsPaused = true;
+        }
+        else _viewModel.IsRehearsal = true;
         try { editor.ShowDialog(); }
         finally { if (_workspace is not null) { _workspace.BankControlsPaused = false; } }
     }

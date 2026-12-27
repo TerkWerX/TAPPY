@@ -12,7 +12,7 @@ The application readiness contract is intentionally strict. Tappy.exe must accep
 The process must use TAPPY_SMOKE_DATA_ROOT for isolated temporary state and write a
 JSON object with schemaVersion=1, product="Tappy", the requested semantic version,
 ready=true, injectedInputCount=0, and passing checks named controller-registry,
-profile-round-trip, rehearsal-no-output, and tappy-doctor. Readiness mode must not
+profile-round-trip, rehearsal-no-output, joyride-rehearsal, and tappy-doctor. Readiness mode must not
 register input, inject output, open a normal UI, or write inside the payload.
 #>
 
@@ -51,6 +51,7 @@ $requiredSmokeChecks = @(
     'controller-registry',
     'profile-round-trip',
     'rehearsal-no-output',
+    'joyride-rehearsal',
     'tappy-doctor'
 )
 

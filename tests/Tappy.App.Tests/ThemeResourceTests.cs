@@ -1,5 +1,11 @@
 using System.Globalization;
 using System.Xml.Linq;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Markup;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using Tappy.Windows.Input;
 
 namespace Tappy.App.Tests;
 
@@ -7,6 +13,63 @@ public sealed class ThemeResourceTests
 {
     private static readonly XNamespace XamlNamespace =
         "http://schemas.microsoft.com/winfx/2006/xaml";
+
+    [Fact]
+    public Task Held_key_feedback_wraps_and_renders_with_readable_theme_text() => WpfTestHost.RunAsync(() =>
+    {
+        var application = System.Windows.Application.Current;
+        var original = application.Resources.MergedDictionaries.ToArray();
+        try
+        {
+            var document = XDocument.Load(SourcePath("src", "Tappy.App", "MainWindow.xaml"));
+            var element = new XElement(document.Descendants().Single(node =>
+                node.Attribute(XamlNamespace + "Name")?.Value == "IdentificationFeedback"));
+            element.SetAttributeValue(XNamespace.Xmlns + "x", XamlNamespace.NamespaceName);
+            Assert.Equal("{DynamicResource TextBrush}", element.Attribute("Foreground")?.Value);
+            Assert.Equal("Polite", element.Attribute("AutomationProperties.LiveSetting")?.Value);
+            var message = KeyboardReleaseState.Held(0x23).IdentificationRefusalMessage();
+            foreach (var theme in new[] { "Dark", "Light", "HighContrast" })
+            {
+                application.Resources.MergedDictionaries.Clear();
+                application.Resources.MergedDictionaries.Add(new ResourceDictionary
+                { Source = new Uri($"pack://application:,,,/Tappy;component/Themes/{theme}.xaml") });
+                var label = (TextBlock)XamlReader.Parse(element.ToString());
+                label.DataContext = new { IdentificationStatus = message };
+                var panel = new Border { Padding = new Thickness(12), Child = label };
+                panel.SetResourceReference(Border.BackgroundProperty, "PanelBrush");
+                panel.Measure(new Size(300, double.PositiveInfinity));
+                panel.Arrange(new Rect(0, 0, 300, panel.DesiredSize.Height));
+                panel.UpdateLayout();
+                Assert.Equal(message, label.Text);
+                Assert.Equal(TextWrapping.Wrap, label.TextWrapping);
+                Assert.True(label.ActualHeight > 80, $"{theme}: expected wrapped feedback, actual height {label.ActualHeight}.");
+                Assert.True(label.ActualHeight >= label.DesiredSize.Height - label.Margin.Top - label.Margin.Bottom - 1,
+                    $"{theme}: feedback must not be clipped (actual {label.ActualHeight}, desired including margins {label.DesiredSize.Height}).");
+                Assert.NotEqual(((SolidColorBrush)label.Foreground).Color, ((SolidColorBrush)panel.Background).Color);
+                if (theme != "HighContrast")
+                {
+                    var resources = XDocument.Load(SourcePath("src", "Tappy.App", "Themes", theme + ".xaml"));
+                    Assert.True(ContrastRatio(ResourceValue(resources, "Color", "TextColor"), ResourceValue(resources, "Color", "PanelColor")) >= 7);
+                }
+
+                if (Environment.GetEnvironmentVariable("TAPPY_RENDER_DIR") is { Length: > 0 } directory)
+                {
+                    Directory.CreateDirectory(directory);
+                    var bitmap = new RenderTargetBitmap(300, (int)Math.Ceiling(panel.ActualHeight), 96, 96, PixelFormats.Pbgra32);
+                    bitmap.Render(panel);
+                    var encoder = new PngBitmapEncoder();
+                    encoder.Frames.Add(BitmapFrame.Create(bitmap));
+                    using var stream = File.Create(Path.Combine(directory, $"identification-feedback-{theme}.png"));
+                    encoder.Save(stream);
+                }
+            }
+        }
+        finally
+        {
+            application.Resources.MergedDictionaries.Clear();
+            foreach (var dictionary in original) { application.Resources.MergedDictionaries.Add(dictionary); }
+        }
+    });
 
     [Theory]
     [InlineData("Dark.xaml", "#101318", "#F3F7FA", "#A8B3BE", "#2A313B")]

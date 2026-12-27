@@ -35,7 +35,7 @@ public sealed class RawInputKeyboardProvider : IInputDeviceProvider, IWindowsLif
     private readonly IRawInputDeviceEnumerator _deviceEnumerator;
     private readonly IRawInputMessageHost _messageHost;
     private readonly Func<long> _timestampProvider;
-    private readonly Func<bool> _keyboardIsNeutral;
+    private readonly Func<KeyboardReleaseState> _readKeyboardReleaseState;
     private readonly Dictionary<nint, SanitizedDeviceDescriptor> _logicalDescriptors = new();
     private readonly Dictionary<nint, SanitizedDeviceDescriptor> _descriptorByMember = new();
     private readonly Dictionary<PhysicalControlKey, HeldPhysicalControl> _heldControls = new();
@@ -52,12 +52,20 @@ public sealed class RawInputKeyboardProvider : IInputDeviceProvider, IWindowsLif
         IRawInputDeviceEnumerator deviceEnumerator,
         IRawInputMessageHost messageHost,
         Func<long>? timestampProvider = null,
-        Func<bool>? keyboardIsNeutral = null)
+        Func<bool>? keyboardIsNeutral = null,
+        Func<KeyboardReleaseState>? keyboardReleaseStateReader = null)
     {
         _deviceEnumerator = deviceEnumerator ?? throw new ArgumentNullException(nameof(deviceEnumerator));
         _messageHost = messageHost ?? throw new ArgumentNullException(nameof(messageHost));
         _timestampProvider = timestampProvider ?? Stopwatch.GetTimestamp;
-        _keyboardIsNeutral = keyboardIsNeutral ?? RawInputNativeMethods.AreAllKeyboardKeysReleased;
+        if (keyboardIsNeutral is not null && keyboardReleaseStateReader is not null)
+        {
+            throw new ArgumentException("Supply only one keyboard release-state reader.");
+        }
+
+        _readKeyboardReleaseState = keyboardReleaseStateReader ?? (keyboardIsNeutral is not null
+            ? () => keyboardIsNeutral() ? KeyboardReleaseState.Released : KeyboardReleaseState.UnknownHeldKey
+            : RawInputNativeMethods.ReadKeyboardReleaseState);
         _messageHost.KeyboardPacketReceived += OnKeyboardPacketReceived;
         _messageHost.DeviceChanged += OnNativeDeviceChanged;
         _messageHost.LifecycleChanged += OnLifecycleChanged;
@@ -163,9 +171,12 @@ public sealed class RawInputKeyboardProvider : IInputDeviceProvider, IWindowsLif
     public bool ConsumeMetadataChange() =>
         !_disposed && _deviceEnumerator is IKeyboardMetadataUpdates updates && updates.ConsumeMetadataChange();
 
-    public bool SetCaptureTarget(nint? deviceHandle)
+    public bool SetCaptureTarget(nint? deviceHandle) => SetCaptureTarget(deviceHandle, out _);
+
+    public bool SetCaptureTarget(nint? deviceHandle, out string? failureReason)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
+        failureReason = null;
         if (deviceHandle is null)
         {
             ClearCaptureTarget();
@@ -181,6 +192,7 @@ public sealed class RawInputKeyboardProvider : IInputDeviceProvider, IWindowsLif
         descriptor ??= _deviceEnumerator.DescribeKeyboard(deviceHandle.Value);
         if (descriptor is null)
         {
+            failureReason = "Nothing was armed because that keyboard is no longer available. Refresh the device list and choose it again.";
             return false;
         }
 
@@ -190,11 +202,13 @@ public sealed class RawInputKeyboardProvider : IInputDeviceProvider, IWindowsLif
             // already held before this controller was armed. Query Windows while
             // input dispatch is excluded so a make cannot slip between the
             // neutrality check and target assignment, then appear only as repeat.
-            if (!_keyboardIsNeutral())
+            var releaseState = _readKeyboardReleaseState();
+            if (!releaseState.AllReleased)
             {
                 _captureTarget = null;
                 _confirmedPersistentId = null;
                 _heldControls.Clear();
+                failureReason = releaseState.IdentificationRefusalMessage();
                 return false;
             }
 
